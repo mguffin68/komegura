@@ -25,6 +25,21 @@ FocusScope {
             detail: q.bitrate_kbps ? (q.bitrate_kbps / 1000).toFixed(1) + " Mbps" : "as stored", value: q.label })),
             playback.quality, q => playback.selectQuality(q))
     }
+    // Steps from the value just asked for, so quick presses all count.
+    property var asked: ({})
+    function step(name, by, least, most) {
+        const from = name in asked ? asked[name] : video[name]
+        const to = Math.max(least, Math.min(most, Math.round((from + by) * 10) / 10))
+        asked[name] = to
+        video[name] = to
+        settle.restart()
+    }
+    Timer { id: settle; interval: 600; onTriggered: root.asked = {} }
+    function signed(seconds) { return (seconds > 0 ? "+" : "−") + Math.abs(seconds).toFixed(1) + " s" }
+    readonly property string adjusted: [
+        Math.abs(video.speed - 1) > 0.001 ? "Speed " + Number(video.speed.toFixed(2)) + "×" : "",
+        Math.abs(video.subtitleDelay) > 0.04 ? "Subtitles " + signed(video.subtitleDelay) : "",
+        Math.abs(video.audioDelay) > 0.04 ? "Sound " + signed(video.audioDelay) : ""].filter(x => x).join("   ")
     Keys.onPressed: event => {
         const c = event.text
         event.accepted = true
@@ -44,6 +59,13 @@ FocusScope {
         else if (c === "a") pickAudio()
         else if (c === "v") pickQuality()
         else if (c === "i") playback.skipMarker()
+        else if (c === "[") step("speed", -0.1, 0.3, 4)
+        else if (c === "]") step("speed", 0.1, 0.3, 4)
+        else if (c === "=") { asked = {}; video.speed = 1 }
+        else if (c === "z") step("subtitleDelay", -0.1, -600, 600)
+        else if (c === "Z") step("subtitleDelay", 0.1, -600, 600)
+        else if (c === "x") step("audioDelay", -0.1, -600, 600)
+        else if (c === "X") step("audioDelay", 0.1, -600, 600)
         else if (c === "n") playback.playNext()
         else if (c >= "0" && c <= "9" && c !== "") playback.seekTo(playback.duration * Number(c) / 10)
         else { event.accepted = false; return }
@@ -115,7 +137,7 @@ FocusScope {
         Label {
             id: time
             anchors { right: parent.right; rightMargin: 24; top: parent.top; topMargin: 14 }
-            text: (video.paused ? "Paused   " : "") + F.clock(bar.dragging ? bar.target : playback.position) + " / " + F.clock(playback.duration)
+            text: (root.adjusted ? root.adjusted + "   " : "") + (video.paused ? "Paused   " : "") + F.clock(bar.dragging ? bar.target : playback.position) + " / " + F.clock(playback.duration)
         }
         Item {
             id: bar
@@ -139,13 +161,14 @@ FocusScope {
             }
         }
         Hints {
+            id: keysLine
             anchors { left: parent.left; leftMargin: 24; bottom: parent.bottom; bottomMargin: 14 }
-            keys: [["Space", "Pause"], ["s", "Subtitles"], ["a", "Audio"], ["v", "Quality"]]
+            keys: [["Space", "Pause"], ["s", "Subtitles"], ["a", "Audio"], ["v", "Quality"], ["[ ]", "Speed"]]
                 .concat(playback.nextTitle ? [["n", "Next"]] : []).concat([["f", "Full screen"], ["q", "Stop"]])
         }
         Label {
             anchors { right: parent.right; rightMargin: 24; bottom: parent.bottom; bottomMargin: 14 }
-            visible: root.width > 900
+            visible: root.width > keysLine.width + width + 80
             font.pixelSize: 12
             color: theme.muted
             text: [video.muted ? "Muted" : "Volume " + Math.round(video.volume), playback.delivery === "original_http" ? "Original file" : playback.delivery ? "Converted by server" : "",

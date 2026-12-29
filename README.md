@@ -105,8 +105,9 @@ Silo server you use. Leave out your server's address and any stream links.
 | Where | Keys |
 | --- | --- |
 | Everywhere | `h j k l` or arrows to move, `Enter` to open, `Esc` to go back, `/` search, `0` home, `1` to `9` libraries, `w` watchlist, `P` switch profile, `,` settings, `Ctrl R` reload, `Ctrl Q` quit |
+| Library | `s` sort, `f` filter by genre, year or unwatched, `u` unwatched only |
 | Title page | `r` play from the start, `m` watched, `a` watchlist, `f` favorite, `v` version |
-| Player | `Space` pause, `h l` 10 seconds, `H L` 1 minute, `j k` volume, `m` mute, `s` subtitles, `a` audio, `v` quality, `i` skip intro or credits, `n` next episode, `f` full screen, `q` stop |
+| Player | `Space` pause, `h l` 10 seconds, `H L` 1 minute, `j k` volume, `m` mute, `s` subtitles, `a` audio, `v` quality, `i` skip intro or credits, `n` next episode, `[ ]` slower or faster, `=` normal speed, `z Z` subtitles earlier or later, `x X` sound earlier or later, `f` full screen, `q` stop |
 
 ## Code
 

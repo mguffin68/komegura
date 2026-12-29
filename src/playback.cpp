@@ -109,8 +109,12 @@ void Playback::reset()
 void Playback::play(const QString &contentId, bool fromStart, const QString &fileId)
 {
     closeSession(false);
-    if (m_mpv)
+    if (m_mpv) {
         m_mpv->unload();
+        // Delays make up for one file's faults. The speed carries on to the
+        // next episode.
+        m_mpv->resetDelays();
+    }
     reset();
     m_active = m_loading = true;
     m_contentId = contentId;
@@ -540,8 +544,10 @@ void Playback::leave(const QString &notice)
     if (!m_active)
         return;
     closeSession(false);
-    if (m_mpv)
+    if (m_mpv) {
         m_mpv->unload();
+        m_mpv->resetSpeed();
+    }
     reset();
     m_active = m_loading = false;
     m_notice = notice;

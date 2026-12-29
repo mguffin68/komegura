@@ -49,6 +49,15 @@ function wide(item) {
     return (item.type === "episode" || item.type === "season" ? item.series_backdrop_url : "") || backdrop(item) || poster(item)
 }
 
+// What makes the best copy worth picking, best known first.
+function quality(item) {
+    const o = item && item.overlay_summary
+    if (!o) return []
+    const names = { "2160p": "4K", "4320p": "8K" }
+    return [names[o.resolution] || o.resolution, o.hdr,
+            ["Atmos", "TrueHD", "DTS:X", "DTS-HD"].includes(o.audio) ? o.audio : ""].filter(x => x)
+}
+
 function progress(item) {
     return item && item.position_seconds > 0 && item.duration_seconds > 0
         ? Math.min(1, item.position_seconds / item.duration_seconds) : 0

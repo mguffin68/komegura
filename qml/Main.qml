@@ -82,7 +82,7 @@ Window {
         else if (name === "search") push(libraryPage, { searching: true, source: "/catalog?type=video&skip_total=true" })
         else {
             const l = libraries.find(x => x.id === name)
-            push(libraryPage, { title: l.name, sortable: true, source: "/catalog?skip_total=true&library_id=" + encodeURIComponent(l.id) })
+            push(libraryPage, { title: l.name, libraryId: String(l.id), source: "/catalog?skip_total=true&library_id=" + encodeURIComponent(l.id) })
         }
     }
     function loadLibraries() {

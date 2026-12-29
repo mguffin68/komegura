@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.6
+
+- Playback speed, and subtitles or sound earlier or later, from the keyboard.
+- Posters show a tick for what you have watched, how many episodes are left, and
+  the quality: resolution, HDR, and Atmos or lossless sound.
+- Libraries can be filtered by genre, year and what you haven't watched.
+
 ## 0.1.5
 
 - Uses your regular `~/.config/mpv/mpv.conf` when there is no

@@ -137,12 +137,19 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
     if (mpv_initialize(m_mpv) < 0)
         throw std::runtime_error("mpv could not be started");
 
+    m_speed = m_usualSpeed = property("speed").toDouble();
+    m_subtitleDelay = m_usualSubtitleDelay = property("sub-delay").toDouble();
+    m_audioDelay = m_usualAudioDelay = property("audio-delay").toDouble();
+
     // The renderer keeps its own reference, so whichever of the two is
     // destroyed last ends the player.
     mpv_observe_property(m_mpv, 0, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "demuxer-cache-time", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "volume", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 0, "speed", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 0, "sub-delay", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 0, "audio-delay", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "mute", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG);
@@ -238,6 +245,16 @@ void MpvItem::setSubtitleHeight(double v)
 void MpvItem::setMuted(bool v) { set("mute", v); }
 void MpvItem::setVolume(double v) { set("volume", qBound(0.0, v, 130.0)); }
 
+void MpvItem::setSpeed(double v) { set("speed", qBound(0.25, v, 4.0)); }
+void MpvItem::setSubtitleDelay(double v) { set("sub-delay", v); }
+void MpvItem::setAudioDelay(double v) { set("audio-delay", v); }
+
+void MpvItem::resetDelays()
+{
+    setSubtitleDelay(m_usualSubtitleDelay);
+    setAudioDelay(m_usualAudioDelay);
+}
+
 void MpvItem::handleProperty(const mpv_event_property *p)
 {
     const auto number = [p](double fallback) {
@@ -265,6 +282,15 @@ void MpvItem::handleProperty(const mpv_event_property *p)
     } else if (name == "volume") {
         if (update(m_volume, number(m_volume)))
             emit volumeChanged();
+    } else if (name == "speed") {
+        if (update(m_speed, number(m_speed)))
+            emit speedChanged();
+    } else if (name == "sub-delay") {
+        if (update(m_subtitleDelay, number(m_subtitleDelay)))
+            emit delaysChanged();
+    } else if (name == "audio-delay") {
+        if (update(m_audioDelay, number(m_audioDelay)))
+            emit delaysChanged();
     } else if (name == "pause") {
         if (update(m_paused, flag()))
             emit pausedChanged();

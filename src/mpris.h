@@ -33,9 +33,9 @@ class MprisPlayer : public QDBusAbstractAdaptor
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.mpris.MediaPlayer2.Player")
     Q_PROPERTY(QString PlaybackStatus READ status)
-    Q_PROPERTY(double Rate READ one)
-    Q_PROPERTY(double MinimumRate READ one CONSTANT)
-    Q_PROPERTY(double MaximumRate READ one CONSTANT)
+    Q_PROPERTY(double Rate READ rate WRITE setRate)
+    Q_PROPERTY(double MinimumRate READ slowest CONSTANT)
+    Q_PROPERTY(double MaximumRate READ fastest CONSTANT)
     Q_PROPERTY(QVariantMap Metadata READ metadata)
     Q_PROPERTY(double Volume READ volume WRITE setVolume)
     Q_PROPERTY(qlonglong Position READ position)
@@ -48,7 +48,10 @@ class MprisPlayer : public QDBusAbstractAdaptor
 public:
     MprisPlayer(Playback *playback, QObject *parent);
     QString status() const;
-    double one() const { return 1.0; }
+    double rate() const;
+    void setRate(double v);
+    double slowest() const { return 0.25; }
+    double fastest() const { return 4; }
     QVariantMap metadata() const;
     double volume() const;
     void setVolume(double v);

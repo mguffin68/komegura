@@ -27,6 +27,7 @@ MprisPlayer::MprisPlayer(Playback *playback, QObject *parent) : QDBusAbstractAda
         if (auto *mpv = m_pb->player()) {
             connect(mpv, &MpvItem::pausedChanged, this, &MprisPlayer::announce);
             connect(mpv, &MpvItem::volumeChanged, this, &MprisPlayer::announce);
+            connect(mpv, &MpvItem::speedChanged, this, &MprisPlayer::announce);
         }
     });
 }
@@ -50,6 +51,19 @@ QVariantMap MprisPlayer::metadata() const
     if (!m_pb->artwork().isEmpty())
         m.insert(s("mpris:artUrl"), m_pb->artwork());
     return m;
+}
+
+double MprisPlayer::rate() const { return m_pb->player() ? m_pb->player()->speed() : 1; }
+
+void MprisPlayer::setRate(double v)
+{
+    if (!m_pb->player())
+        return;
+    // The interface defines a speed of 0 as pause.
+    if (v == 0)
+        Pause();
+    else
+        m_pb->player()->setSpeed(v);
 }
 
 double MprisPlayer::volume() const { return m_pb->player() ? m_pb->player()->volume() / 100 : 1; }
@@ -80,7 +94,7 @@ void MprisPlayer::SetPosition(const QDBusObjectPath &track, qlonglong position)
 
 void MprisPlayer::announce()
 {
-    const QVariantMap now{{s("PlaybackStatus"), status()}, {s("Metadata"), metadata()}, {s("Volume"), volume()},
+    const QVariantMap now{{s("PlaybackStatus"), status()}, {s("Metadata"), metadata()}, {s("Volume"), volume()}, {s("Rate"), rate()},
                           {s("CanGoNext"), canGoNext()}, {s("CanPlay"), active()}, {s("CanPause"), active()},
                           {s("CanSeek"), active()}};
     if (now == m_last)

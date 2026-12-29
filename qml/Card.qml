@@ -12,7 +12,7 @@ Item {
     width: pictureWidth
     height: picture.height + 46
     Accessible.role: Accessible.ListItem
-    Accessible.name: F.heading(item) + " " + F.detail(item)
+    Accessible.name: F.heading(item) + " " + F.detail(item) + (item.user_state && item.user_state.played ? ", watched" : "")
 
     Rectangle {
         id: picture
@@ -36,12 +36,19 @@ Item {
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
         }
+        // Watched, or how many episodes are left.
         Rectangle {
-            visible: !!(root.item.user_state && root.item.user_state.played)
+            readonly property var mine: root.item.user_state || ({})
+            // Something being watched again is in progress, not done.
+            readonly property bool played: !!mine.played && F.progress(root.item) === 0
+            readonly property int remaining: played ? 0 : mine.unplayed_count || 0
+            visible: played || remaining > 0
             anchors { right: parent.right; top: parent.top; margins: 6 }
-            width: seen.implicitWidth + 10; height: seen.implicitHeight + 4
-            color: theme.background
-            Label { id: seen; anchors.centerIn: parent; text: "seen"; font.pixelSize: 11; color: theme.muted }
+            width: Math.max(height, state_.implicitWidth + 10); height: 22
+            radius: theme.radius
+            color: played ? theme.accent : theme.background
+            Label { id: state_; anchors.centerIn: parent; text: parent.played ? "✓" : parent.remaining; font.pixelSize: 12
+                color: parent.played ? theme.onAccent : theme.foreground }
         }
         Rectangle {
             readonly property real amount: F.progress(root.item)
@@ -68,8 +75,15 @@ Item {
         color: root.current ? theme.accent : theme.foreground
     }
     Label {
-        anchors { top: name.bottom; topMargin: 1; left: parent.left; right: parent.right }
+        anchors { top: name.bottom; topMargin: 1; left: parent.left; right: quality.left; rightMargin: 8 }
         text: F.detail(root.item)
+        font.pixelSize: 12
+        color: theme.muted
+    }
+    Label {
+        id: quality
+        anchors { top: name.bottom; topMargin: 1; right: parent.right }
+        text: F.quality(root.item).join(" ")
         font.pixelSize: 12
         color: theme.muted
     }

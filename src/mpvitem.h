@@ -17,6 +17,10 @@ class MpvItem : public QQuickFramebufferObject
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
+    // Seconds; positive means later.
+    Q_PROPERTY(double subtitleDelay READ subtitleDelay WRITE setSubtitleDelay NOTIFY delaysChanged)
+    Q_PROPERTY(double audioDelay READ audioDelay WRITE setAudioDelay NOTIFY delaysChanged)
     Q_PROPERTY(double subtitleHeight READ subtitleHeight WRITE setSubtitleHeight)
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -36,6 +40,15 @@ public:
     void setSubtitleHeight(double percent); // 100 is the usual place, less is higher
     void setMuted(bool v);
     void setVolume(double v);
+    double speed() const { return m_speed; }
+    double subtitleDelay() const { return m_subtitleDelay; }
+    double audioDelay() const { return m_audioDelay; }
+    void setSpeed(double v);
+    void setSubtitleDelay(double seconds);
+    void setAudioDelay(double seconds);
+    // Back to what the person's mpv settings say, or to normal.
+    Q_INVOKABLE void resetSpeed() { setSpeed(m_usualSpeed); }
+    void resetDelays();
 
     void load(const QString &url, double start, bool paused);
     void unload();
@@ -54,6 +67,8 @@ signals:
     void mutedChanged();
     void volumeChanged();
     void hwdecChanged();
+    void speedChanged();
+    void delaysChanged();
     void fileLoaded();
     void finished();
     void failed(const QString &message);
@@ -66,6 +81,8 @@ private:
     mpv_handle *m_mpv = nullptr;
     double m_position = 0, m_duration = 0, m_cached = 0, m_volume = 100;
     double m_subtitleHeight = 100;
+    double m_speed = 1, m_subtitleDelay = 0, m_audioDelay = 0;
+    double m_usualSpeed = 1, m_usualSubtitleDelay = 0, m_usualAudioDelay = 0;
     bool m_paused = false, m_buffering = false, m_muted = false;
     QString m_hwdec;
     bool m_ready = false;
