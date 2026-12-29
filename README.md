@@ -6,8 +6,9 @@ or endorsed by the Silo project.
 
 ![Home page with Continue Watching and recently added films](docs/home.png)
 
-- Takes its colours, font and corner rounding from the current Omarchy theme,
-  and changes with it while running.
+The screenshot shows made-up test titles.
+
+- Follows your Omarchy theme.
 - Everything works from the keyboard, with `h j k l` or the arrows. Press `?`
   for the full list.
 - Plays the original file through mpv, with hardware decoding where available.
@@ -16,12 +17,6 @@ or endorsed by the Silo project.
   credits when the server knows where they are.
 - Works with media keys and Waybar (MPRIS), and keeps hypridle from locking the
   screen while something plays.
-
-| Series page | The same page after switching to a light theme |
-| --- | --- |
-| ![Series page with seasons and episodes](docs/series.png) | ![Series page in Catppuccin Latte](docs/light-theme.png) |
-
-The screenshots show made-up test titles.
 
 Films and series only for now. Books, music and live TV are not covered. HDR
 video is tone-mapped to the screen rather than sent as HDR.
