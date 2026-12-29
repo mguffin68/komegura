@@ -56,5 +56,6 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return 1;
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &playback, &Playback::shutdown);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &api, &Api::shutdown);
     return app.exec();
 }

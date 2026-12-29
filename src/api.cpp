@@ -1,6 +1,8 @@
 #include "api.h"
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkDiskCache>
@@ -13,14 +15,62 @@
 
 namespace {
 constexpr int kTimeoutMs = 45000;
+constexpr qint64 kMaxReply = 32 * 1024 * 1024;
+constexpr qint64 kMaxImage = 64 * 1024 * 1024;
+constexpr const char *kTooLarge = "tooLarge";
 const QString kApiRoot = QStringLiteral("/api/v2");
 
 QString s(const char *text) { return QString::fromUtf8(text); }
+
+// Stops a reply that would fill the memory.
+void limit(QNetworkReply *reply, qint64 max)
+{
+    const auto check = [reply, max] {
+        const qint64 announced = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+        if (qMax(announced, reply->bytesAvailable()) <= max || reply->isFinished())
+            return;
+        reply->setProperty(kTooLarge, true);
+        reply->abort();
+    };
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, reply, check);
+    QObject::connect(reply, &QNetworkReply::readyRead, reply, check);
+}
+
+// Machines at home, which usually have no certificate.
+bool isLocal(const QString &host)
+{
+    QHostAddress ip;
+    if (ip.setAddress(host)) {
+        static const std::pair<QHostAddress, int> nets[] = {
+            {QHostAddress(s("10.0.0.0")), 8}, {QHostAddress(s("172.16.0.0")), 12}, {QHostAddress(s("192.168.0.0")), 16},
+            {QHostAddress(s("169.254.0.0")), 16}, {QHostAddress(s("100.64.0.0")), 10}, // the last one is Tailscale's
+            {QHostAddress(s("fc00::")), 7}, {QHostAddress(s("fe80::")), 10}};
+        return ip.isLoopback() || std::any_of(std::begin(nets), std::end(nets), [&](const auto &n) {
+            return ip.protocol() == n.first.protocol() && ip.isInSubnet(n.first, n.second);
+        });
+    }
+    return !host.contains(u'.') || host.endsWith(s(".local")) || host.endsWith(s(".lan"))
+        || host.endsWith(s(".home.arpa")) || host.endsWith(s(".internal"));
+}
+
+class ImageNetwork : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+
+protected:
+    QNetworkReply *createRequest(Operation op, const QNetworkRequest &request, QIODevice *data) override
+    {
+        auto *reply = QNetworkAccessManager::createRequest(op, request, data);
+        limit(reply, kMaxImage);
+        return reply;
+    }
+};
 }
 
 QNetworkAccessManager *ImageNetworkFactory::create(QObject *parent)
 {
-    auto *net = new QNetworkAccessManager(parent);
+    auto *net = new ImageNetwork(parent);
     auto *cache = new QNetworkDiskCache(net);
     cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + s("/images"));
     cache->setMaximumCacheSize(256 * 1024 * 1024);
@@ -89,17 +139,38 @@ QUrl Api::resolve(const QString &target) const
         return {};
     const QUrl url(target);
     if (!url.isRelative())
-        return url;
+        return url.scheme() == s("https") || url.scheme() == s("http") ? url : QUrl();
     // Some fields carry the full path and others one relative to the API root.
     const QString path = target.startsWith(u'/') ? target : u'/' + target;
     return QUrl(m_server + (path.startsWith(kApiRoot + u'/') ? QString() : kApiRoot) + path);
+}
+
+bool Api::isOwn(const QUrl &url) const
+{
+    const QUrl own(m_server);
+    const auto port = [](const QUrl &u) { return u.port(u.scheme() == s("https") ? 443 : 80); };
+    return !m_server.isEmpty() && url.scheme() == own.scheme() && url.host() == own.host() && port(url) == port(own)
+        && url.path().startsWith(own.path() + u'/');
+}
+
+bool Api::exposed() const
+{
+    const QUrl url(m_server);
+    return url.scheme() == s("http") && !isLocal(url.host());
 }
 
 Api::Result Api::parse(QNetworkReply *reply)
 {
     Result r;
     r.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    const auto doc = QJsonDocument::fromJson(reply->readAll());
+    // Compressed answers can still grow past the limit on the way in.
+    const bool stopped = reply->property(kTooLarge).toBool();
+    const QByteArray bytes = stopped ? QByteArray() : reply->read(kMaxReply + 1);
+    if (stopped || bytes.size() > kMaxReply) {
+        r.message = tr("The server's answer was too large.");
+        return r;
+    }
+    const auto doc = QJsonDocument::fromJson(bytes);
     r.data = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
     r.ok = r.status >= 200 && r.status < 300 && reply->error() == QNetworkReply::NoError;
     if (r.ok)
@@ -125,9 +196,9 @@ void Api::request(const QByteArray &method, const QString &path, const QJsonObje
     dispatch(method, path, body, std::move(done), Auth::Refreshing);
 }
 
-void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, Auth auth)
+QNetworkRequest Api::makeRequest(const QUrl &url) const
 {
-    QNetworkRequest req(resolve(path));
+    QNetworkRequest req(url);
     req.setTransferTimeout(kTimeoutMs);
     req.setRawHeader("Accept", "application/json");
     req.setRawHeader("X-Silo-Device-Id", m_deviceId.toUtf8());
@@ -137,6 +208,12 @@ void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObj
     req.setRawHeader("X-Client-Version", APP_VERSION);
     req.setRawHeader("X-Client-Platform", "Linux");
     req.setRawHeader("X-Silo-Client-Family", "desktop");
+    return req;
+}
+
+void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, Auth auth)
+{
+    QNetworkRequest req = makeRequest(resolve(path));
     const QString usedToken = auth == Auth::Anonymous ? QString() : m_access;
     const int session = m_session;
     if (!usedToken.isEmpty())
@@ -153,6 +230,7 @@ void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObj
     }
 
     auto *reply = m_net.sendCustomRequest(req, method, payload);
+    limit(reply, kMaxReply);
     connect(reply, &QNetworkReply::finished, this, [=, this] {
         reply->deleteLater();
         const Result r = parse(reply);
@@ -190,11 +268,18 @@ void Api::refresh(std::function<void(bool)> done)
     req.setTransferTimeout(kTimeoutMs);
     req.setHeader(QNetworkRequest::ContentTypeHeader, s("application/json"));
     auto *reply = m_net.post(req, QJsonDocument(QJsonObject{{s("refresh_token"), m_refresh}}).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, session = m_session] {
+    limit(reply, kMaxReply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, session = m_session, server = m_server] {
         reply->deleteLater();
-        if (session != m_session)
-            return; // must not touch the sign-in that replaced this one
         const Result r = parse(reply);
+        if (session != m_session) {
+            // Must not touch the sign-in that replaced this one. The tokens
+            // that just arrived belong to a session that is over.
+            const auto t = r.data.toObject();
+            if (r.ok)
+                endOnServer({server, t.value(s("access_token")).toString(), t.value(s("refresh_token")).toString()});
+            return;
+        }
         m_refreshing = false;
         if (r.ok)
             acceptTokens(r.data.toObject());
@@ -258,19 +343,22 @@ void Api::send(const QString &method, const QString &path, const QVariantMap &bo
     request(method.toLatin1(), path, QJsonObject::fromVariantMap(body), [done](const Result &r) { call(done, r); });
 }
 
+// An address on the public internet must not send a password in clear text
+// unless the person typed http:// themselves.
+QString Api::withScheme(const QString &address)
+{
+    if (address.contains(s("://")))
+        return address;
+    return (isLocal(QUrl(s("http://") + address).host()) ? s("http://") : s("https://")) + address;
+}
+
 void Api::connectTo(const QString &address, const QJSValue &done)
 {
     QString text = address.trimmed();
     while (text.endsWith(u'/'))
         text.chop(1);
-    if (!text.contains(s("://"))) {
-        // A bare name on the public internet should not send a password in
-        // clear text; a LAN address or a port usually has no certificate.
-        const QString host = text.section(u':', 0, 0);
-        const bool local = text.contains(u':') || !host.contains(u'.') || host.endsWith(s(".local"))
-            || host.startsWith(s("192.168.")) || host.startsWith(s("10.")) || host.startsWith(s("172."));
-        text = (local ? s("http://") : s("https://")) + text;
-    }
+    const bool guessed = !text.contains(s("://"));
+    text = withScheme(text);
     const QUrl url(text, QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() || (url.scheme() != s("http") && url.scheme() != s("https"))) {
         call(done, {false, 0, {}, {}, tr("That doesn't look like a server address.")});
@@ -283,6 +371,8 @@ void Api::connectTo(const QString &address, const QJSValue &done)
             out.message = tr("There is no Silo server at that address.");
         } else if (!r.ok && r.status == 404) {
             out.message = tr("There is no Silo server at that address, or it is too old.");
+        } else if (r.status == 0 && guessed && url.scheme() == s("https")) {
+            out.message += tr("\n\nKomegura tried an encrypted connection. If this server doesn't have one, type http:// in front of the address.");
         }
         // The current server and sign-in stay until the new address has answered.
         if (out.ok && text != m_server) {
@@ -376,8 +466,71 @@ void Api::logout()
 {
     if (!signedIn())
         return;
-    dispatch("POST", s("/auth/logout"), {}, [](const Result &) {}, Auth::Once);
+    const Ended ended{m_server, m_access, m_refresh};
     clearSession();
+    endOnServer(ended);
+}
+
+// Works from its own copy of the tokens, because the app has already forgotten
+// them or moved on to another sign-in.
+void Api::endOnServer(Ended ended)
+{
+    ++m_ending;
+    QNetworkRequest req = makeRequest(QUrl(ended.server + kApiRoot + s("/auth/logout")));
+    req.setRawHeader("Authorization", "Bearer " + ended.access.toUtf8());
+    auto *reply = m_net.sendCustomRequest(req, "POST", QByteArray());
+    limit(reply, kMaxReply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, ended] {
+        reply->deleteLater();
+        const Result r = parse(reply);
+        if (r.status == 0 || r.status == 429 || r.status >= 500)
+            return endLater(ended);
+        if (r.status != 401 || ended.refresh.isEmpty())
+            return endingDone();
+        // The access token ran out; the server wants a fresh one to sign out.
+        QNetworkRequest again = makeRequest(QUrl(ended.server + kApiRoot + s("/auth/refresh")));
+        again.setHeader(QNetworkRequest::ContentTypeHeader, s("application/json"));
+        auto *fresh = m_net.post(again, QJsonDocument(QJsonObject{{s("refresh_token"), ended.refresh}}).toJson(QJsonDocument::Compact));
+        limit(fresh, kMaxReply);
+        connect(fresh, &QNetworkReply::finished, this, [this, fresh, ended] {
+            fresh->deleteLater();
+            const Result t = parse(fresh);
+            if (t.status == 0 || t.status == 429 || t.status >= 500)
+                return endLater(ended);
+            // Without a refresh token, so that this can only happen once.
+            if (t.ok)
+                endOnServer({ended.server, t.data.toObject().value(s("access_token")).toString(), {}, ended.attempt});
+            endingDone();
+        });
+    });
+}
+
+void Api::endLater(Ended ended)
+{
+    if (ended.attempt++ == 0)
+        emit signOutUnconfirmed();
+    if (ended.attempt <= 5)
+        QTimer::singleShot((5 << (2 * ended.attempt)) * 1000, this, [this, ended] { endOnServer(ended); });
+    endingDone();
+}
+
+void Api::endingDone()
+{
+    --m_ending;
+    emit endingChanged();
+}
+
+void Api::shutdown()
+{
+    if (!m_ending)
+        return;
+    QEventLoop loop;
+    QTimer::singleShot(2000, &loop, &QEventLoop::quit);
+    connect(this, &Api::endingChanged, &loop, [&] {
+        if (!m_ending)
+            loop.quit();
+    });
+    loop.exec();
 }
 
 void Api::signOut()

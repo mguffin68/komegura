@@ -58,6 +58,8 @@ FocusScope {
         Label { text: root.switching ? "Switch user" : "Sign in"; font.pixelSize: 26 }
         Label { width: parent.width; color: theme.muted; wrapMode: Text.Wrap
             text: api.server + (root.switching ? "\n" + api.username + " stays signed in until this works." : "") }
+        Label { width: parent.width; visible: api.exposed; color: theme.yellow; wrapMode: Text.Wrap
+            text: "This connection isn't encrypted. Others on the way to the server can read your password." }
         Field { id: name; width: parent.width; focus: true; input.focus: true; placeholder: "Username"
             onAccepted: password.input.forceActiveFocus(); KeyNavigation.tab: password.input; input.KeyNavigation.tab: password.input }
         Field { id: password; width: parent.width; secret: true; placeholder: "Password"

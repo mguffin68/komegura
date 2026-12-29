@@ -102,6 +102,7 @@ Window {
     Connections {
         target: api
         function onSignedOut(reason) { window.signInMessage = reason; window.libraries = []; window.route() }
+        function onSignOutUnconfirmed() { window.say("Signed out here, but the server couldn't be told yet. Komegura keeps trying while it is open.") }
         function onSessionChanged() {
             // The server asked for the profile's PIN again.
             if (api.signedIn && api.profileId === "" && window.libraries.length && !window.choosingProfile && !(window.page && window.page.switching)) { window.libraries = []; Qt.callLater(window.route) }

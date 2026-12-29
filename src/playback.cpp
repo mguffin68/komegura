@@ -298,10 +298,12 @@ void Playback::handleDecision(const QJsonObject &d)
             m_qualities << q.toObject().toVariantMap();
     }
 
-    const auto stream = m_plan.value(s("stream")).toObject();
+    const QUrl stream = m_api->resolve(m_plan.value(s("stream")).toObject().value(s("url")).toString());
+    if (stream.isEmpty())
+        return fail(tr("The server sent a link that Komegura won't open."));
     m_loading = true;
     emit changed();
-    m_mpv->load(m_api->resolve(stream.value(s("url")).toString()).toString(QUrl::FullyEncoded),
+    m_mpv->load(stream.toString(QUrl::FullyEncoded),
                 timeline.value(s("player_start_seconds")).toDouble(), m_mpv->paused() && m_failures + m_restarts > 0);
     m_heartbeat.start();
 }
@@ -395,7 +397,7 @@ void Playback::showSubtitle(int index)
         return;
     // The stream's signed reference also opens its subtitles, so mpv never
     // has to be given the account's own token. Never add it to another host.
-    if (url.toString().startsWith(m_api->server())) {
+    if (m_api->isOwn(url)) {
         const QUrl stream(m_api->resolve(m_plan.value(s("stream")).toObject().value(s("url")).toString()));
         QString st = QUrlQuery(stream).queryItemValue(s("st"));
         if (st.isEmpty())

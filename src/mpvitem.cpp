@@ -8,6 +8,9 @@
 #include <QStandardPaths>
 #include <qguiapplication_platform.h>
 #include <stdexcept>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -15,6 +18,17 @@ void *glProc(void *, const char *name)
 {
     auto *ctx = QOpenGLContext::currentContext();
     return ctx ? reinterpret_cast<void *>(ctx->getProcAddress(name)) : nullptr;
+}
+
+// Makes the log readable by its owner alone before mpv writes to it.
+bool preparePrivate(const char *path)
+{
+    const int fd = open(path, O_CREAT | O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return false;
+    const bool ok = fchmod(fd, 0600) == 0;
+    close(fd);
+    return ok;
 }
 
 // Lives on the render thread and owns mpv's render context. mpv requires the
@@ -131,6 +145,8 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
         {"demuxer-max-bytes", "256MiB"},
         {"demuxer-max-back-bytes", "64MiB"},
         {"network-timeout", "30"},
+        // mpv only checks certificates by itself since 0.42.
+        {"tls-verify", "yes"},
         // Tracks are chosen from Silo's own list, not mpv's guess.
         {"sid", "no"},
         {"sub-auto", "no"},
@@ -142,7 +158,9 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
     // For troubleshooting. The log holds stream links, which stay usable for a
     // day, so it is off unless asked for.
     const QByteArray log = qgetenv("KOMEGURA_MPV_LOG");
-    if (!log.isEmpty())
+    if (!log.isEmpty() && !preparePrivate(log.constData()))
+        qWarning("%s can't be made private, so nothing is logged", log.constData());
+    else if (!log.isEmpty())
         mpv_set_option_string(m_mpv, "log-file", log.constData());
     if (mpv_initialize(m_mpv) < 0)
         throw std::runtime_error("mpv could not be started");

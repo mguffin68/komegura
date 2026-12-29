@@ -48,9 +48,14 @@ Enter your server's address, then your username and password, or choose **Use my
 browser instead** to approve the sign-in from a browser where you are already
 signed in to Silo.
 
+Komegura uses an encrypted connection unless the server is on your own network.
+To reach another server without encryption, type `http://` in front of its
+address.
+
 The password is never stored. The sign-in tokens are kept unencrypted in
 `~/.local/state/komegura/session.json`, readable only by you. Signing out
-removes them.
+removes them and ends the session on the server. If the server can't be reached,
+Komegura says so and keeps trying while it is open.
 
 ## Settings
 
@@ -70,7 +75,8 @@ To open Komegura with a key, add a line to `~/.config/hypr/bindings.lua`:
 
 ## When something goes wrong
 
-`KOMEGURA_MPV_LOG=/tmp/komegura.log komegura` writes mpv's log. The log contains
+`KOMEGURA_MPV_LOG=~/komegura.log komegura` writes mpv's log, readable only by you.
+The log contains
 stream links that stay usable for about a day, so remove those before sharing it.
 
 ## Keys
