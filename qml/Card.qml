@@ -1,0 +1,82 @@
+import QtQuick
+import "format.js" as F
+
+Item {
+    id: root
+    property var item: ({})
+    property bool current: false
+    property real pictureWidth: 150
+    signal activated()
+    signal hovered()
+    width: pictureWidth
+    height: picture.height + 46
+    Accessible.role: Accessible.ListItem
+    Accessible.name: F.heading(item) + " " + F.detail(item)
+
+    Rectangle {
+        id: picture
+        width: root.pictureWidth
+        height: Math.round(width * 1.5)
+        color: theme.surface
+        Image {
+            id: image
+            anchors.fill: parent
+            source: api.image(F.poster(root.item))
+            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+        Label {
+            visible: image.status !== Image.Ready
+            anchors { fill: parent; margins: 10 }
+            text: F.heading(root.item)
+            wrapMode: Text.Wrap
+            color: theme.muted
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+        }
+        Rectangle {
+            visible: !!(root.item.user_state && root.item.user_state.played)
+            anchors { right: parent.right; top: parent.top; margins: 6 }
+            width: seen.implicitWidth + 10; height: seen.implicitHeight + 4
+            color: theme.background
+            Label { id: seen; anchors.centerIn: parent; text: "seen"; font.pixelSize: 11; color: theme.muted }
+        }
+        Rectangle {
+            readonly property real amount: F.progress(root.item)
+            visible: amount > 0
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 4
+            color: theme.background
+            Rectangle { width: parent.width * parent.amount; height: parent.height; color: theme.accent }
+        }
+    }
+    // Drawn outside the picture so the artwork is never covered.
+    Rectangle {
+        visible: root.current
+        anchors { fill: picture; margins: -4 }
+        color: "transparent"
+        radius: theme.radius
+        border { width: 2; color: theme.accent }
+    }
+    Label {
+        id: name
+        anchors { top: picture.bottom; topMargin: 9; left: parent.left; right: parent.right }
+        text: F.heading(root.item)
+        font.pixelSize: 13
+        color: root.current ? theme.accent : theme.foreground
+    }
+    Label {
+        anchors { top: name.bottom; topMargin: 1; left: parent.left; right: parent.right }
+        text: F.detail(root.item)
+        font.pixelSize: 12
+        color: theme.muted
+    }
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onPositionChanged: root.hovered()
+        onClicked: root.activated()
+    }
+}

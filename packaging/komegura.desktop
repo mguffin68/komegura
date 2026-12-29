@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Komegura
+GenericName=Media Player
+Comment=Watch films and series from a Silo server
+Exec=komegura
+Icon=komegura
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=silo;movies;series;tv;stream;
+StartupWMClass=komegura
