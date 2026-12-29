@@ -4,6 +4,8 @@ A native client for the [Silo](https://github.com/Silo-Server) media server,
 made for [Omarchy](https://omarchy.org). It is an independent project, not made
 or endorsed by the Silo project.
 
+![Home page with Continue Watching and recently added films](docs/home.png)
+
 - Takes its colours, font and corner rounding from the current Omarchy theme,
   and changes with it while running.
 - Everything works from the keyboard, with `h j k l` or the arrows. Press `?`
@@ -15,15 +17,22 @@ or endorsed by the Silo project.
 - Works with media keys and Waybar (MPRIS), and keeps hypridle from locking the
   screen while something plays.
 
+| Series page | The same page after switching to a light theme |
+| --- | --- |
+| ![Series page with seasons and episodes](docs/series.png) | ![Series page in Catppuccin Latte](docs/light-theme.png) |
+
+The screenshots show made-up test titles.
+
 Films and series only for now. Books, music and live TV are not covered. HDR
 video is tone-mapped to the screen rather than sent as HDR.
 
 ## Install on Omarchy
 
-    cd packaging && makepkg -si
+    git clone https://github.com/mguffin68/komegura.git
+    cd komegura/packaging && makepkg -si
 
 That installs the dependencies, builds, and adds Komegura to the app launcher.
-To build without installing:
+To build without installing, from the `komegura` folder:
 
     sudo pacman -S --needed cmake ninja qt6-base qt6-declarative qt6-imageformats qt6-svg qt6-wayland mpv
     cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -58,3 +67,27 @@ To open Komegura with a key, add a line to `~/.config/hypr/bindings.lua`:
 
 `KOMEGURA_MPV_LOG=/tmp/komegura.log komegura` writes mpv's log. The log contains
 stream links that stay usable for about a day, so remove those before sharing it.
+
+## Keys
+
+| Where | Keys |
+| --- | --- |
+| Everywhere | `h j k l` or arrows to move, `Enter` to open, `Esc` to go back, `/` search, `0` home, `1` to `9` libraries, `w` watchlist, `P` profile, `Ctrl R` reload, `Ctrl Q` quit |
+| Title page | `r` play from the start, `m` watched, `a` watchlist, `f` favorite, `v` version |
+| Player | `Space` pause, `h l` 10 seconds, `H L` 1 minute, `j k` volume, `m` mute, `s` subtitles, `a` audio, `v` quality, `i` skip intro or credits, `n` next episode, `f` full screen, `q` stop |
+
+## Code
+
+C++20 and Qt 6 (QML), with video drawn by libmpv.
+
+| Path | What it does |
+| --- | --- |
+| `src/api.*` | Talks to the Silo server: requests, sign-in, saved session |
+| `src/playback.*` | Runs one viewing: start, progress, tracks, recovery, next episode |
+| `src/mpvitem.*` | The video surface |
+| `src/theme.*`, `src/palette.*` | Reads the Omarchy theme and watches it for changes |
+| `src/mpris.*` | Media keys, and keeping the screen awake |
+| `qml/` | Every page and control |
+| `packaging/` | Arch package, launcher entry and icon |
+
+Run the tests with `ctest --test-dir build`.
