@@ -62,7 +62,11 @@ signals:
     void deviceLoginFinished(bool ok, const QString &message);
 
 private:
-    void dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, bool mayRefresh);
+    // Anonymous requests never carry the sign-in, so they are safe to send to
+    // another server and while signing in as somebody else.
+    enum class Auth { Refreshing, Once, Anonymous };
+    void dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, Auth auth);
+    void logout();
     void refresh(std::function<void(bool)> done);
     void acceptTokens(const QJsonObject &tokens);
     void pollDevice();
@@ -79,6 +83,7 @@ private:
     QString m_profileId, m_profileName, m_profileToken, m_deviceId;
     QList<std::function<void(bool)>> m_refreshWaiters;
     bool m_refreshing = false;
+    int m_session = 0; // tells late answers that their session is over
     QTimer m_devicePoll;
     QString m_deviceCode;
 };

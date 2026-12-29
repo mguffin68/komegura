@@ -2,5 +2,5 @@
 <file>Main.qml</file><file>Label.qml</file><file>Action.qml</file><file>Field.qml</file><file>Card.qml</file>
 <file>Shelf.qml</file><file>Backdrop.qml</file><file>Connect.qml</file><file>SignIn.qml</file><file>Profiles.qml</file>
 <file>Home.qml</file><file>Library.qml</file><file>Detail.qml</file><file>Player.qml</file><file>PickList.qml</file>
-<file>Help.qml</file><file>Hints.qml</file><file>keys.js</file><file>format.js</file><file>qmldir</file>
+<file>Help.qml</file><file>Settings.qml</file><file>Hints.qml</file><file>keys.js</file><file>format.js</file><file>qmldir</file>
 </qresource></RCC>

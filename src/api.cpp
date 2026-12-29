@@ -122,10 +122,10 @@ Api::Result Api::parse(QNetworkReply *reply)
 
 void Api::request(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done)
 {
-    dispatch(method, path, body, std::move(done), true);
+    dispatch(method, path, body, std::move(done), Auth::Refreshing);
 }
 
-void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, bool mayRefresh)
+void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObject &body, Callback done, Auth auth)
 {
     QNetworkRequest req(resolve(path));
     req.setTransferTimeout(kTimeoutMs);
@@ -137,12 +137,13 @@ void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObj
     req.setRawHeader("X-Client-Version", APP_VERSION);
     req.setRawHeader("X-Client-Platform", "Linux");
     req.setRawHeader("X-Silo-Client-Family", "desktop");
-    const QString usedToken = m_access;
+    const QString usedToken = auth == Auth::Anonymous ? QString() : m_access;
+    const int session = m_session;
     if (!usedToken.isEmpty())
         req.setRawHeader("Authorization", "Bearer " + usedToken.toUtf8());
-    if (!m_profileId.isEmpty())
+    if (!usedToken.isEmpty() && !m_profileId.isEmpty())
         req.setRawHeader("X-Profile-Id", m_profileId.toUtf8());
-    if (!m_profileToken.isEmpty())
+    if (!usedToken.isEmpty() && !m_profileToken.isEmpty())
         req.setRawHeader("X-Profile-Token", m_profileToken.toUtf8());
 
     QByteArray payload;
@@ -155,10 +156,12 @@ void Api::dispatch(const QByteArray &method, const QString &path, const QJsonObj
     connect(reply, &QNetworkReply::finished, this, [=, this] {
         reply->deleteLater();
         const Result r = parse(reply);
-        if (r.status == 401 && mayRefresh && !usedToken.isEmpty()) {
+        if (session != m_session)
+            return done(r);
+        if (r.status == 401 && auth == Auth::Refreshing && !usedToken.isEmpty()) {
             const auto retry = [=, this](bool ok) {
                 if (ok)
-                    dispatch(method, path, body, done, false);
+                    dispatch(method, path, body, done, Auth::Once);
                 else
                     done(r);
             };
@@ -187,8 +190,10 @@ void Api::refresh(std::function<void(bool)> done)
     req.setTransferTimeout(kTimeoutMs);
     req.setHeader(QNetworkRequest::ContentTypeHeader, s("application/json"));
     auto *reply = m_net.post(req, QJsonDocument(QJsonObject{{s("refresh_token"), m_refresh}}).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, session = m_session] {
         reply->deleteLater();
+        if (session != m_session)
+            return; // must not touch the sign-in that replaced this one
         const Result r = parse(reply);
         m_refreshing = false;
         if (r.ok)
@@ -223,8 +228,13 @@ void Api::clearSession()
     m_profileId.clear();
     m_profileName.clear();
     m_profileToken.clear();
+    ++m_session;
+    m_refreshing = false;
+    const auto waiters = std::exchange(m_refreshWaiters, {});
     save();
     emit sessionChanged();
+    for (const auto &w : waiters)
+        w(false);
 }
 
 void Api::call(QJSValue done, const Result &r)
@@ -266,9 +276,7 @@ void Api::connectTo(const QString &address, const QJSValue &done)
         call(done, {false, 0, {}, {}, tr("That doesn't look like a server address.")});
         return;
     }
-    const QString previous = m_server;
-    m_server = text;
-    request("GET", s("/system/identity"), {}, [=, this](const Result &r) {
+    dispatch("GET", text + kApiRoot + s("/system/identity"), {}, [=, this](const Result &r) {
         Result out = r;
         if (r.ok && r.data.toObject().value(s("server_id")).toString().isEmpty()) {
             out.ok = false;
@@ -276,28 +284,32 @@ void Api::connectTo(const QString &address, const QJSValue &done)
         } else if (!r.ok && r.status == 404) {
             out.message = tr("There is no Silo server at that address, or it is too old.");
         }
-        if (out.ok)
+        // The current server and sign-in stay until the new address has answered.
+        if (out.ok && text != m_server) {
+            logout();
+            m_server = text;
             save();
-        else
-            m_server = previous;
-        emit sessionChanged();
+            emit sessionChanged();
+        }
         call(done, out);
-    });
+    }, Auth::Anonymous);
 }
 
 void Api::login(const QString &username, const QString &password, const QJSValue &done)
 {
-    request("POST", s("/auth/login"), {{s("username"), username}, {s("password"), password}}, [=, this](const Result &r) {
-        if (r.ok)
+    dispatch("POST", s("/auth/login"), {{s("username"), username}, {s("password"), password}}, [=, this](const Result &r) {
+        if (r.ok) {
+            logout(); // whoever was signed in until now
             acceptTokens(r.data.toObject());
+        }
         call(done, r);
-    });
+    }, Auth::Anonymous);
 }
 
 void Api::startDeviceLogin(const QJSValue &done)
 {
     cancelDeviceLogin();
-    request("POST", s("/auth/device/start"),
+    dispatch("POST", s("/auth/device/start"),
             {{s("client_purpose"), s("device_login")},
              {s("device_name"), s("Komegura on ") + QSysInfo::machineHostName()},
              {s("device_platform"), s("Linux")}},
@@ -308,13 +320,13 @@ void Api::startDeviceLogin(const QJSValue &done)
                     m_devicePoll.start(qMax(2, o.value(s("interval")).toInt(5)) * 1000);
                 }
                 call(done, r);
-            });
+            }, Auth::Anonymous);
 }
 
 void Api::pollDevice()
 {
     const QString code = m_deviceCode;
-    request("POST", s("/auth/device/poll"), {{s("device_code"), code}}, [this, code](const Result &r) {
+    dispatch("POST", s("/auth/device/poll"), {{s("device_code"), code}}, [this, code](const Result &r) {
         if (code != m_deviceCode || code.isEmpty())
             return; // canceled or replaced meanwhile
         const auto o = r.data.toObject();
@@ -327,6 +339,7 @@ void Api::pollDevice()
         m_deviceCode.clear();
         const auto tokens = o.value(s("tokens")).toObject();
         if (status == s("approved") && !tokens.isEmpty()) {
+            logout(); // whoever was signed in until now
             acceptTokens(tokens);
             emit deviceLoginFinished(true, {});
         } else {
@@ -334,14 +347,14 @@ void Api::pollDevice()
                                           : status == s("expired") ? tr("The code expired. Try again.")
                                           : r.ok ? tr("The sign-in was canceled.") : r.message);
         }
-    });
+    }, Auth::Anonymous);
 }
 
 void Api::cancelDeviceLogin()
 {
     m_devicePoll.stop();
     if (!m_deviceCode.isEmpty())
-        request("POST", s("/auth/device/cancel"), {{s("device_code"), m_deviceCode}}, [](const Result &) {});
+        dispatch("POST", s("/auth/device/cancel"), {{s("device_code"), m_deviceCode}}, [](const Result &) {}, Auth::Anonymous);
     m_deviceCode.clear();
 }
 
@@ -359,9 +372,16 @@ void Api::leaveProfile()
     selectProfile({}, {}, {});
 }
 
+void Api::logout()
+{
+    if (!signedIn())
+        return;
+    dispatch("POST", s("/auth/logout"), {}, [](const Result &) {}, Auth::Once);
+    clearSession();
+}
+
 void Api::signOut()
 {
-    request("POST", s("/auth/logout"), {}, [](const Result &) {});
-    clearSession();
+    logout();
     emit signedOut({});
 }

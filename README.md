@@ -53,6 +53,10 @@ removes them.
 
 ## Settings
 
+Click your profile name at the top right, or press `,`, to switch profile or user,
+change server or sign out. You stay signed in until the new user or server works.
+Komegura remembers one server and one user at a time.
+
 Picture and sound options go in `~/.config/komegura/mpv.conf`, in mpv's own
 format. For example:
 
@@ -72,7 +76,7 @@ stream links that stay usable for about a day, so remove those before sharing it
 
 | Where | Keys |
 | --- | --- |
-| Everywhere | `h j k l` or arrows to move, `Enter` to open, `Esc` to go back, `/` search, `0` home, `1` to `9` libraries, `w` watchlist, `P` profile, `Ctrl R` reload, `Ctrl Q` quit |
+| Everywhere | `h j k l` or arrows to move, `Enter` to open, `Esc` to go back, `/` search, `0` home, `1` to `9` libraries, `w` watchlist, `P` switch profile, `,` settings, `Ctrl R` reload, `Ctrl Q` quit |
 | Title page | `r` play from the start, `m` watched, `a` watchlist, `f` favorite, `v` version |
 | Player | `Space` pause, `h l` 10 seconds, `H L` 1 minute, `j k` volume, `m` mute, `s` subtitles, `a` audio, `v` quality, `i` skip intro or credits, `n` next episode, `f` full screen, `q` stop |
 

@@ -35,6 +35,7 @@ Window {
     Component { id: homePage; Home {} }
     Component { id: libraryPage; Library {} }
     Component { id: detailPage; Detail {} }
+    Component { id: settingsPage; Settings {} }
 
     function push(component, properties) {
         if (page) page.visible = false
@@ -67,6 +68,12 @@ Window {
         else { choosingProfile = false; signInMessage = ""; loadLibraries(); go("home") }
     }
     function changeServer() { clear(); push(connectPage) }
+    function openSettings() { if (!(page && page.settings)) push(settingsPage) }
+    function switchProfile() { choosingProfile = true; libraries = []; api.leaveProfile(); route() }
+    // These two open on top of the settings, so Esc returns to the running
+    // session. It only ends once the new sign-in or server has worked.
+    function switchUser() { push(signInPage, { switching: true }) }
+    function switchServer() { push(connectPage, { switching: true }) }
     function go(name) {
         clear()
         tab = name
@@ -97,7 +104,7 @@ Window {
         function onSignedOut(reason) { window.signInMessage = reason; window.libraries = []; window.route() }
         function onSessionChanged() {
             // The server asked for the profile's PIN again.
-            if (api.signedIn && api.profileId === "" && window.libraries.length && !window.choosingProfile) { window.libraries = []; Qt.callLater(window.route) }
+            if (api.signedIn && api.profileId === "" && window.libraries.length && !window.choosingProfile && !(window.page && window.page.switching)) { window.libraries = []; Qt.callLater(window.route) }
         }
     }
     Connections {
@@ -126,7 +133,8 @@ Window {
             else if (c === "/") go("search")
             else if (c === "0") go("home")
             else if (c === "w") go("watchlist")
-            else if (c === "P") { choosingProfile = true; libraries = []; api.leaveProfile(); route() }
+            else if (c === "P") switchProfile()
+            else if (c === ",") openSettings()
             else if (c >= "1" && c <= "9" && libraries[Number(c) - 1]) go(libraries[Number(c) - 1].id)
             else return
             event.accepted = true
@@ -156,7 +164,14 @@ Window {
                         MouseArea { anchors { fill: parent; margins: -10 } cursorShape: Qt.PointingHandCursor; onClicked: window.go(modelData.id) } }
                 }
             }
-            Label { id: who; anchors { right: parent.right; rightMargin: 32; verticalCenter: parent.verticalCenter } text: api.profileName; color: theme.muted }
+            Label { id: who; anchors { right: parent.right; rightMargin: 32; verticalCenter: parent.verticalCenter }
+                text: api.profileName || "Settings"
+                color: whoArea.containsMouse || window.page && window.page.settings ? theme.accent : theme.muted
+                Accessible.role: Accessible.Button
+                Accessible.name: "Settings"
+                Accessible.onPressAction: window.openSettings()
+                MouseArea { id: whoArea; anchors { fill: parent; margins: -10 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.openSettings() }
+            }
         }
         Item {
             id: stage

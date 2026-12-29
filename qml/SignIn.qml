@@ -2,24 +2,27 @@ import QtQuick
 
 FocusScope {
     id: root
+    property bool switching: false // opened from the settings, still signed in
     property var code: null
     property bool busy: false
     property string error: window.signInMessage
     readonly property var hints: code ? [["Enter", "Open in browser"], ["Esc", "Use a password"]]
-                                      : [["Enter", "Sign in"], ["Tab", "Next field"], ["Esc", "Change server"]]
+                                      : [["Enter", "Sign in"], ["Tab", "Next field"], ["Esc", switching ? "Back" : "Change server"]]
     function reload() {}
     function back() {
         if (code) { api.cancelDeviceLogin(); code = null; name.input.forceActiveFocus() }
+        else if (switching) return false
         else window.changeServer()
         return true
     }
+    function enter() { window.libraries = []; window.route() }
     function signIn() {
         if (busy || name.text === "") return
         busy = true; error = ""
         api.login(name.text, password.text, (ok, data, message) => {
             busy = false
             password.text = ""
-            if (ok) window.route()
+            if (ok) root.enter()
             else { error = message; password.input.forceActiveFocus() }
         })
     }
@@ -41,7 +44,7 @@ FocusScope {
         target: api
         function onDeviceLoginFinished(ok, message) {
             root.code = null
-            if (ok) window.route()
+            if (ok) root.enter()
             else { root.error = message; name.input.forceActiveFocus() }
         }
     }
@@ -52,8 +55,9 @@ FocusScope {
         anchors.centerIn: parent
         width: Math.min(parent.width - 64, 440)
         spacing: 14
-        Label { text: "Sign in"; font.pixelSize: 26 }
-        Label { width: parent.width; color: theme.muted; text: api.server }
+        Label { text: root.switching ? "Switch user" : "Sign in"; font.pixelSize: 26 }
+        Label { width: parent.width; color: theme.muted; wrapMode: Text.Wrap
+            text: api.server + (root.switching ? "\n" + api.username + " stays signed in until this works." : "") }
         Field { id: name; width: parent.width; focus: true; input.focus: true; placeholder: "Username"
             onAccepted: password.input.forceActiveFocus(); KeyNavigation.tab: password.input; input.KeyNavigation.tab: password.input }
         Field { id: password; width: parent.width; secret: true; placeholder: "Password"

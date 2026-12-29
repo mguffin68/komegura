@@ -8,7 +8,8 @@ Rectangle {
     MouseArea { anchors.fill: parent; onClicked: root.closed() }
     readonly property var groups: [
         ["Everywhere", [["h j k l", "Move (or arrows)"], ["Enter", "Open or play"], ["Esc", "Back"], ["/", "Search"],
-                        ["0", "Home"], ["1 to 9", "Library"], ["w", "Watchlist"], ["Ctrl R", "Reload"], ["P", "Change profile"],
+                        ["0", "Home"], ["1 to 9", "Library"], ["w", "Watchlist"], ["Ctrl R", "Reload"], ["P", "Switch profile"],
+                        [",", "Settings"],
                         ["Ctrl Q", "Quit"]]],
         ["Title page", [["r", "Play from the start"], ["m", "Mark watched or unwatched"], ["a", "Add to watchlist"],
                         ["f", "Favorite"], ["v", "Choose a version"]]],
