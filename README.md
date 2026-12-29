@@ -6,7 +6,7 @@ or endorsed by the Silo project.
 
 ![Home page with Continue Watching and recently added films](docs/home.png)
 
-The screenshot shows made-up test titles.
+The titles and posters in the screenshot are made up.
 
 - Follows your Omarchy theme.
 - Everything works from the keyboard, with `h j k l` or the arrows. Press `?`
