@@ -59,7 +59,7 @@ FocusScope {
     }
     GridView {
         id: grid
-        readonly property int columns: Math.max(2, Math.floor((width - 40) / 174))
+        readonly property int columns: Math.max(2, Math.floor((width - 40) / 200))
         readonly property real posterWidth: Math.floor((width - 40) / columns) - 20
         anchors { fill: parent; topMargin: header.height + 36; leftMargin: 32; rightMargin: 8 }
         cellWidth: Math.floor((width - 40) / columns)

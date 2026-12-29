@@ -5,7 +5,8 @@ Item {
     id: root
     property var item: ({})
     property bool current: false
-    property real pictureWidth: 150
+    property bool wide: false
+    property real pictureWidth: 180
     signal activated()
     signal hovered()
     width: pictureWidth
@@ -16,12 +17,12 @@ Item {
     Rectangle {
         id: picture
         width: root.pictureWidth
-        height: Math.round(width * 1.5)
+        height: Math.round(width * (root.wide ? 9 / 16 : 1.5))
         color: theme.surface
         Image {
             id: image
             anchors.fill: parent
-            source: api.image(F.poster(root.item))
+            source: api.image(root.wide ? F.wide(root.item) : F.poster(root.item))
             sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

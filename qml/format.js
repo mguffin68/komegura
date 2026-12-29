@@ -43,6 +43,12 @@ function backdrop(item) {
     return item ? item.backdrop_url || item.series_backdrop_url || "" : ""
 }
 
+// Wide artwork for a card. An episode shows its series rather than a still,
+// which could give the plot away.
+function wide(item) {
+    return (item.type === "episode" || item.type === "season" ? item.series_backdrop_url : "") || backdrop(item) || poster(item)
+}
+
 function progress(item) {
     return item && item.position_seconds > 0 && item.duration_seconds > 0
         ? Math.min(1, item.position_seconds / item.duration_seconds) : 0

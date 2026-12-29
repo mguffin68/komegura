@@ -8,7 +8,8 @@ Column {
     // Not called index: a shelf made by a Repeater gets its own row number under
     // that name, which would hide this one.
     property alias selected: list.currentIndex
-    property real pictureWidth: 150
+    property bool wide: false
+    readonly property real pictureWidth: wide ? 320 : 180
     signal activated(var item)
     signal hovered()
     spacing: 12
@@ -24,7 +25,7 @@ Column {
     ListView {
         id: list
         width: root.width
-        height: Math.round(root.pictureWidth * 1.5) + 52
+        height: Math.round(root.pictureWidth * (root.wide ? 9 / 16 : 1.5)) + 52
         orientation: ListView.Horizontal
         spacing: 18
         leftMargin: 32; rightMargin: 32; topMargin: 4
@@ -38,6 +39,7 @@ Column {
             required property var modelData
             required property int index
             item: modelData
+            wide: root.wide
             pictureWidth: root.pictureWidth
             current: root.current && ListView.isCurrentItem
             // Pointing at a poster must not scroll it away from the pointer.
