@@ -15,11 +15,13 @@ int main(int argc, char *argv[])
 {
     // mpv draws through OpenGL.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+    // Set before the app exists: Qt introduces itself to the desktop portal while
+    // starting up, and the portal refuses a name that arrives later.
+    QGuiApplication::setDesktopFileName(QStringLiteral("komegura"));
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("komegura"));
     QCoreApplication::setApplicationVersion(QStringLiteral(APP_VERSION));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Komegura"));
-    QGuiApplication::setDesktopFileName(QStringLiteral("komegura"));
     if (app.arguments().contains(QStringLiteral("--version"))) {
         printf("komegura %s\n", APP_VERSION);
         return 0;
