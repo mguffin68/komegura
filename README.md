@@ -29,10 +29,18 @@ a nod to Omarchy, whose own name plays on *omakase*.
 
 ## Install on Omarchy
 
+Komegura is in the [AUR](https://aur.archlinux.org/packages/komegura):
+
+    yay -S komegura
+
+That also adds it to the app launcher, and it updates along with your other
+packages.
+
+### From source
+
     git clone https://github.com/mguffin68/komegura.git
     cd komegura/packaging && makepkg -si
 
-That installs the dependencies, builds, and adds Komegura to the app launcher.
 To build without installing, from the `komegura` folder:
 
     sudo pacman -S --needed cmake ninja qt6-base qt6-declarative qt6-imageformats qt6-svg qt6-wayland mpv
@@ -78,6 +86,12 @@ To open Komegura with a key, add a line to `~/.config/hypr/bindings.lua`:
 `KOMEGURA_MPV_LOG=~/komegura.log komegura` writes mpv's log, readable only by you.
 The log contains
 stream links that stay usable for about a day, so remove those before sharing it.
+
+## Report a bug
+
+Please report bugs [on GitHub](https://github.com/mguffin68/komegura/issues).
+Say what you did, what happened, and which versions of Komegura, Omarchy and the
+Silo server you use. Leave out your server's address and any stream links.
 
 ## Keys
 

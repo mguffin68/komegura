@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git cmake ninja mpv hicolor-icon-theme \
+            qt6-base qt6-declarative qt6-imageformats qt6-svg qt6-wayland
+      - uses: actions/checkout@v7
+      - name: Check that the version numbers agree
+        run: |
+          version=$(sed -n 's/^project(komegura VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          grep -qx "pkgver=$version" packaging/PKGBUILD
+          case "$GITHUB_REF" in
+            refs/tags/*) test "$GITHUB_REF_NAME" = "v$version" ;;
+          esac
+      # makepkg also runs the tests, and refuses to run as root.
+      - name: Build, test and package
+        run: |
+          useradd --create-home builder
+          chown -R builder .
+          cd packaging
+          runuser -u builder -- makepkg --force
+      - name: Try the packaged app
+        run: |
+          pacman -U --noconfirm packaging/komegura-[0-9]*.pkg.tar.zst
+          QT_QPA_PLATFORM=offscreen komegura --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: packaging/komegura-[0-9]*.pkg.tar.zst
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" komegura-*.pkg.tar.zst \
+            --repo "$GITHUB_REPOSITORY" --title "Komegura ${GITHUB_REF_NAME#v}" --generate-notes

@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in Komegura doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Leave out your server's address and anything else you want kept private.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: "Komegura (see its settings page), Omarchy and Silo server"
+      placeholder: Komegura 0.1.4, Omarchy 4, Silo …
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Terminal output
+      description: Start Komegura with `komegura` in a terminal and paste what it prints. Don't attach an mpv log without removing the stream links in it.
+      render: text
