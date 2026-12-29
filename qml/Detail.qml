@@ -234,8 +234,8 @@ FocusScope {
                 text: missing ? "no file" : state_.position_seconds > 0 && !state_.played ? F.clock(state_.position_seconds) + " in"
                     : [state_.played ? "seen" : "", F.length((modelData.runtime || 0) * 60)].filter(x => x).join("  ")
             }
-            MouseArea { anchors.fill: parent; hoverEnabled: true
-                onPositionChanged: { root.zone = "episodes"; list.currentIndex = index }
+            MouseArea { id: mouseArea; anchors.fill: parent; hoverEnabled: true
+                onPositionChanged: mouse => { if (!window.pointed(mouseArea, mouse)) return; root.zone = "episodes"; list.currentIndex = index }
                 onClicked: if (!missing) playback.play(modelData.content_id) }
         }
     }

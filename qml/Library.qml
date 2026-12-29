@@ -74,6 +74,7 @@ FocusScope {
         onCurrentIndexChanged: if (currentIndex > count - columns * 3) root.fetch(false)
         Keys.onPressed: event => {
             const d = K.direction(event)
+            highlightFollowsCurrentItem = true
             if (d === "left") moveCurrentIndexLeft()
             else if (d === "right") moveCurrentIndexRight()
             else if (d === "down") moveCurrentIndexDown()
@@ -99,7 +100,7 @@ FocusScope {
                 item: modelData
                 pictureWidth: grid.posterWidth
                 current: grid.activeFocus && grid.currentIndex === index
-                onHovered: if (!root.searching || grid.activeFocus) grid.currentIndex = index
+                onHovered: if (!root.searching || grid.activeFocus) { grid.highlightFollowsCurrentItem = false; grid.currentIndex = index }
                 onActivated: { grid.currentIndex = index; window.openItem(modelData) }
             }
         }

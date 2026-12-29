@@ -18,19 +18,19 @@ FocusScope {
         api.get("/home/sections?item_limit=30&poster_width=" + px + "&backdrop_width=1920", (ok, data, message) => {
             loading = false
             if (!ok) { error = message; return }
-            const at = shelves.itemAt(row) ? shelves.itemAt(row).index : 0
+            const at = shelves.itemAt(row) ? shelves.itemAt(row).selected : 0
             // Books, manga and collection tiles have no page here yet.
             sections = data.sections.map(s => ({ title: s.title,
                 items: s.items.filter(i => ["movie", "series", "episode", "season"].includes(i.type)) }))
                 .filter(s => s.items.length > 0)
             row = Math.min(row, Math.max(0, sections.length - 1))
-            if (shelves.itemAt(row)) shelves.itemAt(row).index = Math.min(at, sections[row].items.length - 1)
+            if (shelves.itemAt(row)) shelves.itemAt(row).selected = Math.min(at, sections[row].items.length - 1)
             refresh()
         })
     }
     function refresh() {
         const s = shelves.itemAt(row)
-        selected = s && s.items[s.index] ? s.items[s.index] : null
+        selected = s && s.items[s.selected] ? s.items[s.selected] : null
     }
     function show(i) {
         row = Math.max(0, Math.min(sections.length - 1, i))
@@ -85,12 +85,11 @@ FocusScope {
                 Shelf {
                     required property var modelData
                     required property int index
-                    readonly property int position: index
                     width: column.width
                     title: modelData.title
                     items: modelData.items
-                    current: root.row === position
-                    onHovered: i => { root.row = position; this.index = i; root.refresh() }
+                    current: root.row === index
+                    onHovered: { root.row = index; root.refresh() }
                     onActivated: item => window.openItem(item)
                 }
             }

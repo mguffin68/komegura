@@ -71,8 +71,9 @@ FocusScope {
                     color: here ? theme.onAccent : theme.muted
                 }
                 MouseArea {
+                    id: area
                     anchors.fill: parent; hoverEnabled: true
-                    onPositionChanged: list.currentIndex = index
+                    onPositionChanged: mouse => { if (window.pointed(area, mouse)) list.currentIndex = index }
                     onClicked: root.choose(index)
                 }
             }

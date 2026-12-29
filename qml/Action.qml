@@ -30,7 +30,7 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        onPositionChanged: root.hovered()
+        onPositionChanged: event => { if (window.pointed(mouse, event)) root.hovered() }
         onClicked: if (root.enabled_) root.activated()
     }
 }

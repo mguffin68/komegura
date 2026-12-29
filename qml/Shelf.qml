@@ -5,12 +5,15 @@ Column {
     property string title
     property var items: []
     property bool current: false
-    property alias index: list.currentIndex
+    // Not called index: a shelf made by a Repeater gets its own row number under
+    // that name, which would hide this one.
+    property alias selected: list.currentIndex
     property real pictureWidth: 150
     signal activated(var item)
-    signal hovered(int index)
+    signal hovered()
     spacing: 12
     function move(step) {
+        list.highlightFollowsCurrentItem = true
         list.currentIndex = Math.max(0, Math.min(list.count - 1, list.currentIndex + step))
     }
     Label {
@@ -37,7 +40,8 @@ Column {
             item: modelData
             pictureWidth: root.pictureWidth
             current: root.current && ListView.isCurrentItem
-            onHovered: root.hovered(index)
+            // Pointing at a poster must not scroll it away from the pointer.
+            onHovered: { list.highlightFollowsCurrentItem = false; list.currentIndex = index; root.hovered() }
             onActivated: root.activated(modelData)
         }
     }

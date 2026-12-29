@@ -73,10 +73,11 @@ Item {
         color: theme.muted
     }
     MouseArea {
+        id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPositionChanged: root.hovered()
+        onPositionChanged: mouse => { if (window.pointed(mouseArea, mouse)) root.hovered() }
         onClicked: root.activated()
     }
 }

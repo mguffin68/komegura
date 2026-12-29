@@ -15,6 +15,15 @@ Window {
     property string tab: "home"
     property string signInMessage
     property bool choosingProfile: false
+    property point pointer: Qt.point(-1, -1)
+    // Qt also reports movement when something slides under a resting mouse.
+    // Only a mouse that really moved may change the selection.
+    function pointed(area, mouse) {
+        const p = area.mapToItem(null, mouse.x, mouse.y)
+        if (Math.abs(p.x - pointer.x) < 1 && Math.abs(p.y - pointer.y) < 1) return false
+        pointer = Qt.point(p.x, p.y)
+        return true
+    }
     property var pages: []            // [{ component, properties, object }]
     readonly property var page: pages.length ? pages[pages.length - 1].object : null
     readonly property bool browsing: api.signedIn && api.profileId !== ""
