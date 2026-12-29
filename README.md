@@ -21,6 +21,12 @@ The titles and posters in the screenshot are made up.
 Films and series only for now. Books, music and live TV are not covered. HDR
 video is tone-mapped to the screen rather than sent as HDR.
 
+## The name
+
+*Komegura* (米倉) is Japanese for a rice storehouse, from *kome* (rice) and
+*kura* (storehouse). It's a granary, much like a silo, and the Japanese word is
+a nod to Omarchy, whose own name plays on *omakase*.
+
 ## Install on Omarchy
 
     git clone https://github.com/mguffin68/komegura.git
