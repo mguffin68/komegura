@@ -1,11 +1,10 @@
 #include "mpvitem.h"
-#include <QFile>
+#include "mpvconfig.h"
 #include <QGuiApplication>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
-#include <QStandardPaths>
 #include <qguiapplication_platform.h>
 #include <stdexcept>
 #include <fcntl.h>
@@ -127,34 +126,7 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
     if (!m_mpv)
         throw std::runtime_error("mpv could not be created; is LC_NUMERIC set to C?");
 
-    const std::pair<const char *, const char *> options[] = {
-        {"vo", "libmpv"},
-        {"hwdec", "auto-safe"},
-        {"idle", "yes"},
-        {"config", "no"},
-        {"ytdl", "no"},
-        {"osc", "no"},
-        {"osd-level", "0"},
-        {"input-default-bindings", "no"},
-        {"input-vo-keyboard", "no"},
-        {"terminal", "no"},
-        {"audio-client-name", "Komegura"},
-        {"audio-fallback-to-null", "yes"},
-        {"keep-open", "no"},
-        {"cache", "yes"},
-        {"demuxer-max-bytes", "256MiB"},
-        {"demuxer-max-back-bytes", "64MiB"},
-        {"network-timeout", "30"},
-        // mpv only checks certificates by itself since 0.42.
-        {"tls-verify", "yes"},
-        // Tracks are chosen from Silo's own list, not mpv's guess.
-        {"sid", "no"},
-        {"sub-auto", "no"},
-        // Server-supplied playlists may only refer to other web addresses.
-        {"load-unsafe-playlists", "no"},
-    };
-    for (const auto &[name, value] : options)
-        mpv_set_option_string(m_mpv, name, value);
+    MpvConfig::apply(m_mpv, MpvConfig::find());
     // For troubleshooting. The log holds stream links, which stay usable for a
     // day, so it is off unless asked for.
     const QByteArray log = qgetenv("KOMEGURA_MPV_LOG");
@@ -164,12 +136,6 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
         mpv_set_option_string(m_mpv, "log-file", log.constData());
     if (mpv_initialize(m_mpv) < 0)
         throw std::runtime_error("mpv could not be started");
-
-    // Picture and sound tuning belongs to the person, as in mpv itself.
-    const QString conf = QStandardPaths::locate(QStandardPaths::GenericConfigLocation,
-                                                QStringLiteral("komegura/mpv.conf"));
-    if (!conf.isEmpty() && mpv_load_config_file(m_mpv, QFile::encodeName(conf).constData()) < 0)
-        qWarning("%s could not be read", qPrintable(conf));
 
     // The renderer keeps its own reference, so whichever of the two is
     // destroyed last ends the player.

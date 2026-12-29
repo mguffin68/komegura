@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.5
+
+- Uses your regular `~/.config/mpv/mpv.conf` when there is no
+  `~/.config/komegura/mpv.conf`, shaders included. Options that would break the
+  built-in player are left out.
+- The settings page shows which mpv settings file is in use.
+
 ## 0.1.4
 
 First public release.

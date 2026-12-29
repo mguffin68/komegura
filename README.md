@@ -73,8 +73,13 @@ Click your profile name at the top right, or press `,`, to switch profile or use
 change server or sign out. You stay signed in until the new user or server works.
 Komegura remembers one server and one user at a time.
 
-Picture and sound options go in `~/.config/komegura/mpv.conf`, in mpv's own
-format. For example:
+Komegura uses your regular mpv settings, `~/.config/mpv/mpv.conf`, for picture,
+sound and subtitles. Options that would break the built-in player, weaken its
+security or start mpv scripts are ignored.
+
+To give Komegura settings of its own, put them in
+`~/.config/komegura/mpv.conf`, in mpv's format. It is then used instead of the
+regular file. The settings page shows which one is in use. For example:
 
     hwdec=no
     scale=ewa_lanczossharp
@@ -112,6 +117,7 @@ C++20 and Qt 6 (QML), with video drawn by libmpv.
 | `src/api.*` | Talks to the Silo server: requests, sign-in, saved session |
 | `src/playback.*` | Runs one viewing: start, progress, tracks, recovery, next episode |
 | `src/mpvitem.*` | The video surface |
+| `src/mpvconfig.*` | Which mpv settings file is used, and what it may change |
 | `src/theme.*`, `src/palette.*` | Reads the Omarchy theme and watches it for changes |
 | `src/mpris.*` | Media keys, and keeping the screen awake |
 | `qml/` | Every page and control |

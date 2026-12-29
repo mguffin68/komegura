@@ -1,4 +1,6 @@
 #include "playback.h"
+#include "mpvconfig.h"
+#include <QDir>
 #include <QEventLoop>
 #include <QJsonArray>
 #include <QSysInfo>
@@ -699,4 +701,11 @@ void Playback::playNext()
     const QString id = m_next.value(s("content_id")).toString();
     if (!id.isEmpty())
         play(id);
+}
+
+QString Playback::mpvSettings() const
+{
+    QString path = MpvConfig::find().path;
+    const QString home = QDir::homePath() + s("/");
+    return path.startsWith(home) ? s("~/") + path.mid(home.size()) : path;
 }

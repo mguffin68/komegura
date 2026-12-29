@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE void selectQuality(const QString &label);
     Q_INVOKABLE void skipMarker();
     Q_INVOKABLE void playNext();
+    Q_INVOKABLE QString mpvSettings() const; // the file in use, empty when there is none
     // Ends the session before the app exits; waits briefly for the server.
     void shutdown();
 

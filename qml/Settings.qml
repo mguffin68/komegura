@@ -47,6 +47,15 @@ FocusScope {
                 }
             }
         }
+        Item {
+            width: parent.width; height: 44
+            Label { id: mpvName; anchors.verticalCenter: parent.verticalCenter; width: 90; text: "mpv"; color: theme.muted }
+            Label {
+                readonly property string file: playback.mpvSettings()
+                anchors { left: mpvName.right; right: parent.right; verticalCenter: parent.verticalCenter }
+                text: file ? "Settings from " + file : "Default settings, no mpv.conf found"
+            }
+        }
         Label { topPadding: 14; font.pixelSize: 12; color: theme.muted; text: "Komegura " + Qt.application.version }
     }
 }

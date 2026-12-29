@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(komegura VERSION 0.1.4 LANGUAGES CXX)
+project(komegura VERSION 0.1.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,7 @@ add_executable(komegura
   src/theme.cpp src/theme.h
   src/palette.cpp src/palette.h
   src/api.cpp src/api.h
+  src/mpvconfig.cpp src/mpvconfig.h
   src/mpvitem.cpp src/mpvitem.h
   src/playback.cpp src/playback.h
   src/mpris.cpp src/mpris.h
@@ -46,4 +47,8 @@ if(BUILD_TESTING)
   target_compile_definitions(tst_api PRIVATE APP_VERSION="${PROJECT_VERSION}")
   target_link_libraries(tst_api PRIVATE Qt6::Test Qt6::Gui Qt6::Qml Qt6::Network)
   add_test(NAME api COMMAND tst_api)
+  add_executable(tst_mpvconfig tests/tst_mpvconfig.cpp src/mpvconfig.cpp src/mpvconfig.h)
+  target_include_directories(tst_mpvconfig PRIVATE src)
+  target_link_libraries(tst_mpvconfig PRIVATE Qt6::Test Qt6::Core PkgConfig::MPV)
+  add_test(NAME mpvconfig COMMAND tst_mpvconfig)
 endif()
