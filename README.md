@@ -116,3 +116,8 @@ C++20 and Qt 6 (QML), with video drawn by libmpv.
 | `packaging/` | Arch package, launcher entry and icon |
 
 Run the tests with `ctest --test-dir build`.
+
+## Licence
+
+Komegura is free software under the [GNU General Public License, version
+3](LICENSE).
