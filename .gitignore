@@ -1,4 +1,4 @@
 /build*/
-/pkg/
-/src/komegura*/
+/packaging/pkg/
+/packaging/src/
 *.pkg.tar.zst
