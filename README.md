@@ -29,12 +29,14 @@ a nod to Omarchy, whose own name plays on *omakase*.
 
 ## Install on Omarchy
 
-Komegura is in the [AUR](https://aur.archlinux.org/packages/komegura):
+Download `komegura-…-x86_64.pkg.tar.zst` from the [latest
+release](https://github.com/mguffin68/komegura/releases/latest), then install it
+from the folder you saved it in:
 
-    yay -S komegura
+    sudo pacman -U komegura-*-x86_64.pkg.tar.zst
 
-That also adds it to the app launcher, and it updates along with your other
-packages.
+That also installs what it needs and adds Komegura to the app launcher. To
+update, do the same with a newer release.
 
 ### From source
 
