@@ -16,7 +16,9 @@
 #include <qguiapplication_platform.h>
 #include <cmath>
 #include <unistd.h>
+#include <cstring>
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <wayland-client.h>
 #include <wayland-egl.h>
 #include "color-management-v1-client-protocol.h"
@@ -159,26 +161,40 @@ struct HdrSurface::Private
         if (display == EGL_NO_DISPLAY || qt == EGL_NO_CONTEXT)
             return false;
         const bool es = QOpenGLContext::currentContext()->isOpenGLES();
-        const EGLint wanted[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT,
-                                 EGL_RED_SIZE, 10, EGL_GREEN_SIZE, 10, EGL_BLUE_SIZE, 10, EGL_NONE};
-        EGLConfig found[64];
-        EGLint count = 0;
-        if (!eglChooseConfig(display, wanted, found, 64, &count))
+        const auto choose = [&](EGLint bits, EGLint type) {
+            const EGLint wanted[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT,
+                                     EGL_RED_SIZE, bits, EGL_GREEN_SIZE, bits, EGL_BLUE_SIZE, bits,
+                                     // Last, so that it can be left out where drivers don't know it.
+                                     type ? EGL_COLOR_COMPONENT_TYPE_EXT : EGL_NONE, type, EGL_NONE};
+            EGLConfig found[64];
+            EGLint count = 0;
+            if (!eglChooseConfig(display, wanted, found, 64, &count))
+                return;
+            // Asking for some bits also finds formats with more.
+            for (int i = 0; i < count && !config; ++i) {
+                EGLint red = 0;
+                eglGetConfigAttrib(display, found[i], EGL_RED_SIZE, &red);
+                if (red == bits)
+                    config = found[i];
+            }
+        };
+        const char *extensions = eglQueryString(display, EGL_EXTENSIONS);
+        const bool floats = extensions && strstr(extensions, "EGL_EXT_pixel_format_float");
+        choose(10, floats ? EGL_COLOR_COMPONENT_TYPE_FIXED_EXT : 0);
+        // NVIDIA offers no 10-bit surfaces, only half floats.
+        if (!config && floats)
+            choose(16, EGL_COLOR_COMPONENT_TYPE_FLOAT_EXT);
+        if (!config) {
+            qWarning("HDR video needs a 10-bit or finer surface, which the graphics driver doesn't offer");
             return false;
-        // Asking for 10 bits also finds formats with more.
-        for (int i = 0; i < count && !config; ++i) {
-            EGLint red = 0;
-            eglGetConfigAttrib(display, found[i], EGL_RED_SIZE, &red);
-            if (red == 10)
-                config = found[i];
         }
-        if (!config)
-            return false;
         const EGLenum before = eglQueryAPI();
         eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
         const EGLint version[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 0, EGL_NONE};
         context = eglCreateContext(display, config, qt, version);
         eglBindAPI(before);
+        if (context == EGL_NO_CONTEXT)
+            qWarning("HDR video needs a second OpenGL context, which failed with error %x", eglGetError());
         return context != EGL_NO_CONTEXT;
     }
 
@@ -299,10 +315,8 @@ std::unique_ptr<HdrSurface> HdrSurface::create(QWindow *window, quintptr parentS
     std::unique_ptr<HdrSurface> s(new HdrSurface);
     s->d->window = window;
     s->d->parent = reinterpret_cast<wl_surface *>(parentSurface);
-    if (!s->d->openContext()) {
-        qWarning("HDR video needs a 10-bit surface, which the graphics driver doesn't offer");
+    if (!s->d->openContext())
         return nullptr;
-    }
     s->d->feedback = wp_color_manager_v1_get_surface_feedback(desktop()->colors, s->d->parent);
     static const wp_color_management_surface_feedback_v1_listener listener{
         [](void *p, wp_color_management_surface_feedback_v1 *, uint32_t) { static_cast<Private *>(p)->asked = false; },
