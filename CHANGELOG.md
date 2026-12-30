@@ -4,6 +4,9 @@
 
 - A season can be marked as watched, and every episode has a box to tick. Both
   work with the mouse too.
+- HDR video is sent to the screen as HDR when the screen is in HDR mode. The
+  settings page can also turn this off, or have it always sent.
+- A [user guide](https://github.com/mguffin68/komegura/blob/main/docs/guide.md).
 
 ## 0.1.6
 
