@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.7
+
+- A season can be marked as watched, and every episode has a box to tick. Both
+  work with the mouse too.
+
 ## 0.1.6
 
 - Playback speed, and subtitles or sound earlier or later, from the keyboard.

@@ -29,13 +29,13 @@ FocusScope {
         const a = []
         if (target) a.push(["play", series ? playLabel() : target.position > 0 ? "Resume at " + F.clock(target.position) : "Play", "Enter"])
         if (target && !series && target.position > 0) a.push(["restart", "From the start", "r"])
-        a.push(["watched", watched ? "Mark unwatched" : "Mark watched", "m"])
+        a.push(["watched", (series ? "Mark series " : "Mark ") + (watched ? "unwatched" : "watched"), "m"])
         a.push(["list", listed ? "On watchlist" : "Add to watchlist", "a"])
         a.push(["favorite", favorite ? "Favorite ♥" : "Favorite", "f"])
         if (versions.length > 1) a.push(["version", versionName(chosenVersion()), "v"])
         return a
     }
-    readonly property var hints: zone === "episodes" ? [["j k", "Episode"], ["h l", "Season"], ["Enter", "Play"], ["m", "Watched"], ["Esc", "Back"]]
+    readonly property var hints: zone === "episodes" ? [["j k", "Episode"], ["h l", "Season"], ["Enter", "Play"], ["m", "Watched"], ["M", "Season watched"], ["Esc", "Back"]]
                                                      : [["Enter", "Select"], ["Esc", "Back"], ["?", "All keys"]]
     function playLabel() {
         const e = episodes.find(x => x.content_id === item.play_content_id)
@@ -94,6 +94,10 @@ FocusScope {
         episodes = []
         loadEpisodes()
     }
+    readonly property var chosenSeason: seasons.find(s => s.season_number === season) || null
+    readonly property bool seasonWatched: !!(chosenSeason && chosenSeason.user_data && chosenSeason.user_data.played)
+    function markSeason() { if (chosenSeason && chosenSeason.content_id) mark(chosenSeason.content_id, !seasonWatched) }
+    function markEpisode(e) { mark(e.content_id, !(e.user_data && e.user_data.played)) }
     function mark(id, on) {
         api.send(on ? "POST" : "DELETE", "/watched/" + encodeURIComponent(id), {}, done)
     }
@@ -124,7 +128,8 @@ FocusScope {
         else if (d === "ok") { if (inList) playback.play(episodes[list.currentIndex].content_id); else if (actions[action]) run(actions[action][0]) }
         else if (!plain) return
         else if (event.text === "r") { if (inList) playback.play(episodes[list.currentIndex].content_id, true); else run("restart") }
-        else if (event.text === "m") { if (inList) { const e = episodes[list.currentIndex]; mark(e.content_id, !(e.user_data && e.user_data.played)) } else run("watched") }
+        else if (event.text === "m") { if (inList) markEpisode(episodes[list.currentIndex]); else run("watched") }
+        else if (event.text === "M" && series) markSeason()
         else if (event.text === "a") run("list")
         else if (event.text === "f") run("favorite")
         else if (event.text === "v") run("version")
@@ -183,21 +188,34 @@ FocusScope {
             Label { width: parent.width; visible: root.error !== ""; text: root.error; color: theme.red; wrapMode: Text.Wrap }
         }
     }
-    Row {
+    ListView {
         id: tabs
         visible: root.series && root.seasons.length > 0
-        anchors { left: list.left; leftMargin: 12; bottom: list.top; bottomMargin: 8 }
+        anchors { left: list.left; leftMargin: 12; right: seasonMark.left; rightMargin: 16; bottom: list.top; bottomMargin: 8 }
+        height: 20
+        orientation: ListView.Horizontal
         spacing: 22
-        Repeater {
-            model: root.seasons
-            Label {
-                required property var modelData
-                text: modelData.season_number === 0 ? "Specials" : "Season " + modelData.season_number
-                color: modelData.season_number === root.season ? theme.accent : theme.muted
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: if (root.season !== modelData.season_number) { root.season = modelData.season_number; root.episodes = []; root.loadEpisodes() } }
-            }
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        highlightMoveDuration: 120
+        model: root.seasons
+        currentIndex: root.seasons.findIndex(s => s.season_number === root.season)
+        delegate: Label {
+            required property var modelData
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            text: (modelData.season_number === 0 ? "Specials" : "Season " + modelData.season_number) + (modelData.user_data && modelData.user_data.played ? " ✓" : "")
+            color: modelData.season_number === root.season ? theme.accent : theme.muted
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                onClicked: if (root.season !== modelData.season_number) { root.season = modelData.season_number; root.episodes = []; root.loadEpisodes() } }
         }
+    }
+    Action {
+        id: seasonMark
+        visible: tabs.visible && !!root.chosenSeason
+        anchors { right: parent.right; rightMargin: 34; verticalCenter: tabs.verticalCenter }
+        text: root.seasonWatched ? "Mark season unwatched" : "Mark season watched"
+        key: "M"
+        onActivated: root.markSeason()
     }
     ListView {
         id: list
@@ -228,15 +246,33 @@ FocusScope {
             }
             Label {
                 id: status
-                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                anchors { right: tick.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 color: theme.muted
                 font.pixelSize: 13
                 text: missing ? "no file" : state_.position_seconds > 0 && !state_.played ? F.clock(state_.position_seconds) + " in"
-                    : [state_.played ? "✓" : "", F.length((modelData.runtime || 0) * 60)].filter(x => x).join("  ")
+                    : F.length((modelData.runtime || 0) * 60)
             }
             MouseArea { id: mouseArea; anchors.fill: parent; hoverEnabled: true
                 onPositionChanged: mouse => { if (!window.pointed(mouseArea, mouse)) return; root.zone = "episodes"; list.currentIndex = index }
                 onClicked: if (!missing) playback.play(modelData.content_id) }
+            // Above the row's own mouse area, so a click here doesn't play.
+            Rectangle {
+                id: tick
+                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                width: 22; height: 22
+                radius: theme.radius
+                color: state_.played ? theme.accent : "transparent"
+                border { width: 1; color: state_.played || tickArea.containsMouse ? theme.accent : theme.line }
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: "Watched"
+                Accessible.checked: !!state_.played
+                Accessible.onPressAction: root.markEpisode(modelData)
+                Label { anchors.centerIn: parent; text: "✓"; font.pixelSize: 12
+                    visible: !!state_.played || tickArea.containsMouse
+                    color: state_.played ? theme.onAccent : theme.muted }
+                MouseArea { id: tickArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.zone = "episodes"; list.currentIndex = index; root.markEpisode(modelData) } }
+            }
         }
     }
     Label { anchors.centerIn: parent; visible: !root.item && !root.error; text: "Loading…"; color: theme.muted }
