@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.8
+
+- Resuming a film or episode that is already marked as watched goes to the saved
+  position instead of the beginning.
+
 ## 0.1.7
 
 - A season can be marked as watched, and every episode has a box to tick. Both

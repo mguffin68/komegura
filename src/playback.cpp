@@ -141,9 +141,14 @@ void Playback::play(const QString &contentId, bool fromStart, const QString &fil
                 return;
             if (!w.ok)
                 return fail(w.message);
-            begin(w.data.toObject(), fileId);
-            if (m_error.isEmpty())
-                start(fromStart ? std::optional<double>(0) : std::nullopt);
+            const auto watch = w.data.toObject();
+            begin(watch, fileId);
+            if (!m_error.isEmpty())
+                return;
+            // The saved position is named, because the server only fills it in
+            // for titles that aren't marked as watched, and starts a rewatch over.
+            const double saved = watch.value(s("user_data")).toObject().value(s("position_seconds")).toDouble();
+            start(fromStart ? std::optional<double>(0) : saved > 0 ? std::optional<double>(saved) : std::nullopt);
         });
     });
 }
@@ -245,8 +250,7 @@ void Playback::start(std::optional<double> position)
                      {s("playback_attempt_id"), m_attempt}, {s("quality_preference"), m_quality},
                      {s("subtitle_fidelity_preference"), s("preserve")},
                      {s("client_capabilities"), capabilities()}, {s("client_playback_context"), context()}};
-    // Leaving the position out asks the server for the saved one, and leaving
-    // the audio track out asks it for the profile's language.
+    // Leaving the audio track out asks the server for the profile's language.
     if (position)
         body.insert(s("start_position"), *position);
     if (!m_wantedAudioLanguage.isEmpty()) {
