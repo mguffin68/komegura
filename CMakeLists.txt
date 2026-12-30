@@ -20,6 +20,7 @@ add_executable(komegura
   src/api.cpp src/api.h
   src/mpvconfig.cpp src/mpvconfig.h
   src/mpvitem.cpp src/mpvitem.h
+  src/hdr.cpp src/hdr.h
   src/playback.cpp src/playback.h
   src/mpris.cpp src/mpris.h
   qml/qml.qrc
@@ -28,6 +29,26 @@ target_compile_definitions(komegura PRIVATE APP_VERSION="${PROJECT_VERSION}" QT_
 target_compile_options(komegura PRIVATE -Wall -Wextra)
 target_link_libraries(komegura PRIVATE
   Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+
+# HDR video needs Wayland. Without these parts it is converted, as elsewhere.
+enable_language(C)
+pkg_check_modules(WAYLAND IMPORTED_TARGET wayland-client wayland-egl egl)
+find_program(WAYLAND_SCANNER wayland-scanner)
+if(WAYLAND_FOUND AND WAYLAND_SCANNER)
+  foreach(protocol color-management-v1 viewporter)
+    set(xml ${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml)
+    set(header ${CMAKE_CURRENT_BINARY_DIR}/${protocol}-client-protocol.h)
+    set(code ${CMAKE_CURRENT_BINARY_DIR}/${protocol}-protocol.c)
+    add_custom_command(OUTPUT ${header} COMMAND ${WAYLAND_SCANNER} client-header ${xml} ${header} DEPENDS ${xml})
+    add_custom_command(OUTPUT ${code} COMMAND ${WAYLAND_SCANNER} private-code ${xml} ${code} DEPENDS ${xml})
+    target_sources(komegura PRIVATE ${header} ${code})
+  endforeach()
+  target_include_directories(komegura PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+  target_compile_definitions(komegura PRIVATE KOMEGURA_WAYLAND)
+  target_link_libraries(komegura PRIVATE PkgConfig::WAYLAND)
+else()
+  message(STATUS "Building without HDR output: wayland-client, wayland-egl, egl or wayland-scanner is missing")
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS komegura RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

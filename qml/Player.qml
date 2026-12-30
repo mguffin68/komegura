@@ -72,7 +72,9 @@ FocusScope {
         poke()
     }
 
-    Rectangle { anchors.fill: parent; color: "black" }
+    readonly property alias hdr: video.hdr
+    readonly property alias hdrInPlace: video.hdrInPlace
+    Rectangle { anchors.fill: parent; color: "black"; visible: !video.hdr }
     MpvItem {
         id: video
         anchors.fill: parent
@@ -125,7 +127,8 @@ FocusScope {
         id: panel
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 104
-        color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, 0.92)
+        // The highlights of an HDR film are too bright to read text over.
+        color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, video.hdr ? 1 : 0.92)
         opacity: root.showing ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -172,7 +175,7 @@ FocusScope {
             font.pixelSize: 12
             color: theme.muted
             text: [video.muted ? "Muted" : "Volume " + Math.round(video.volume), playback.delivery === "original_http" ? "Original file" : playback.delivery ? "Converted by server" : "",
-                   video.hwdec && video.hwdec !== "no" ? "GPU decoding" : ""].filter(x => x).join("  ·  ")
+                   video.hdr ? "HDR" : "", video.hwdec && video.hwdec !== "no" ? "GPU decoding" : ""].filter(x => x).join("  ·  ")
         }
     }
 }

@@ -1,4 +1,6 @@
 #pragma once
+#include "hdr.h"
+#include <QMargins>
 #include <QQuickFramebufferObject>
 #include <QVariant>
 #include <functional>
@@ -21,8 +23,17 @@ class MpvItem : public QQuickFramebufferObject
     // Seconds; positive means later.
     Q_PROPERTY(double subtitleDelay READ subtitleDelay WRITE setSubtitleDelay NOTIFY delaysChanged)
     Q_PROPERTY(double audioDelay READ audioDelay WRITE setAudioDelay NOTIFY delaysChanged)
+    // HDR video goes to a surface under the window. While hdr is set, whatever
+    // lies over the video has to be see-through. hdrInPlace stays set a moment
+    // longer, until that surface is gone.
+    Q_PROPERTY(bool hdr READ hdr NOTIFY hdrChanged)
+    Q_PROPERTY(bool hdrInPlace READ hdrInPlace NOTIFY hdrChanged)
+    Q_PROPERTY(bool hdrAvailable READ hdrAvailable CONSTANT)
+    Q_PROPERTY(HdrMode hdrMode READ hdrMode WRITE setHdrMode NOTIFY hdrModeChanged)
     Q_PROPERTY(double subtitleHeight READ subtitleHeight WRITE setSubtitleHeight)
 public:
+    enum HdrMode { Automatic, Always, Never };
+    Q_ENUM(HdrMode)
     explicit MpvItem(QQuickItem *parent = nullptr);
     ~MpvItem() override;
     Renderer *createRenderer() const override;
@@ -50,6 +61,17 @@ public:
     Q_INVOKABLE void resetSpeed() { setSpeed(m_usualSpeed); }
     void resetDelays();
 
+    bool hdr() const { return m_hdr; }
+    bool hdrInPlace() const { return m_hdr || m_hdrInPlace; }
+    bool hdrAvailable() const { return HdrSurface::available(); }
+    HdrMode hdrMode() const { return m_hdrMode; }
+    void setHdrMode(HdrMode mode);
+    // For the renderer.
+    bool hdrWanted() const { return m_hdrVideo && m_hdrMode != Never; }
+    HdrLight hdrLight() const { return m_light; }
+    void setHdrPossible(bool possible);
+    void setHdrInPlace(bool inPlace);
+
     void load(const QString &url, double start, bool paused);
     void unload();
     Q_INVOKABLE void seekTo(double seconds);
@@ -67,6 +89,8 @@ signals:
     void mutedChanged();
     void volumeChanged();
     void hwdecChanged();
+    void hdrChanged();
+    void hdrModeChanged();
     void speedChanged();
     void delaysChanged();
     void fileLoaded();
@@ -77,6 +101,7 @@ signals:
 
 private:
     void drain();
+    void updateHdr();
     void handleProperty(const mpv_event_property *p);
     mpv_handle *m_mpv = nullptr;
     double m_position = 0, m_duration = 0, m_cached = 0, m_volume = 100;
@@ -85,6 +110,11 @@ private:
     double m_usualSpeed = 1, m_usualSubtitleDelay = 0, m_usualAudioDelay = 0;
     bool m_paused = false, m_buffering = false, m_muted = false;
     QString m_hwdec;
+    bool m_hdrVideo = false, m_hdrPossible = false, m_hdr = false, m_hdrInPlace = false;
+    HdrMode m_hdrMode = Automatic;
+    HdrLight m_light;
+    QMargins m_margins;
+    QByteArray m_usualCurve, m_usualPrimaries;
     bool m_ready = false;
     std::function<void()> m_waiting;
 };

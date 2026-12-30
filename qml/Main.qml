@@ -7,7 +7,7 @@ Window {
     width: 1280; height: 800
     minimumWidth: 480; minimumHeight: 360
     visible: true
-    color: theme.background
+    color: player.hdr ? "transparent" : theme.background
     title: playback.active && playback.title ? playback.title + " - Komegura" : "Komegura"
 
     property bool fullscreen: false
@@ -143,6 +143,7 @@ Window {
 
         Rectangle {
             id: top
+            opacity: player.hdr ? 0 : 1
             visible: window.browsing
             width: parent.width; height: visible ? 44 : 0
             color: theme.background
@@ -176,11 +177,13 @@ Window {
         }
         Item {
             id: stage
+            opacity: player.hdr ? 0 : 1
             anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: bottom.top }
             clip: true
         }
         Rectangle {
             id: bottom
+            opacity: player.hdr ? 0 : 1
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 32
             color: theme.background
@@ -188,7 +191,7 @@ Window {
             Rectangle { width: parent.width; height: 1; color: theme.line }
             Hints { x: 32; anchors.verticalCenter: parent.verticalCenter; keys: window.page && window.page.hints || [] }
         }
-        Player { id: player; anchors.fill: parent; visible: playback.active; z: 2 }
+        Player { id: player; anchors.fill: parent; visible: playback.active || hdrInPlace; z: 2 }
         PickList { id: picker; anchors.fill: parent; z: 3; onPicked: v => { if (window.onPick) window.onPick(v) } onClosed: window.focusPage() }
         Help { id: help; anchors.fill: parent; visible: false; z: 3; onClosed: { visible = false; window.focusPage() } }
         Rectangle {

@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "[0-9]*"]
     tags: ["v*"]
   pull_request:
 
@@ -17,7 +17,7 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed git cmake ninja mpv hicolor-icon-theme \
-            qt6-base qt6-declarative qt6-imageformats qt6-svg qt6-wayland
+            qt6-base qt6-declarative qt6-imageformats qt6-svg qt6-wayland wayland libglvnd
       - uses: actions/checkout@v7
       - name: Check that the version numbers agree
         run: |

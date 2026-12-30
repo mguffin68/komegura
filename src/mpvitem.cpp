@@ -3,8 +3,10 @@
 #include <QGuiApplication>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
+#include <QOpenGLFunctions>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
+#include <QSettings>
 #include <qguiapplication_platform.h>
 #include <stdexcept>
 #include <fcntl.h>
@@ -61,6 +63,10 @@ public:
             if (m_gl)
                 listen();
         }
+        m_place = m_item->mapRectToScene(m_item->boundingRect());
+        m_place.translate(m_item->window()->frameMargins().left(), m_item->window()->frameMargins().top());
+        m_light = m_item->hdrLight();
+        prepareHdr();
     }
 
     void render() override
@@ -68,20 +74,86 @@ public:
         if (!m_gl)
             return;
         auto *target = framebufferObject();
-        mpv_opengl_fbo fbo{int(target->handle()), target->width(), target->height(), 0};
-        int flip = 0;
+        if (m_hdr) {
+            if (!m_picture || m_picture->size() != target->size()) {
+                QOpenGLFramebufferObjectFormat format;
+                format.setInternalTextureFormat(GL_RGB10_A2);
+                m_picture = std::make_unique<QOpenGLFramebufferObject>(target->size(), format);
+            }
+            draw(m_picture.get(), GL_RGB10_A2, 10, 1);
+            const bool shown = m_surface->show(m_picture.get(), m_place, m_light);
+            if (!shown && !std::exchange(m_broken, true)) {
+                qWarning("HDR video could not be shown, so it is converted instead");
+                tellPossible(false);
+            }
+            // Leaves a hole in the window for the video below.
+            target->bind();
+            auto *gl = QOpenGLContext::currentContext()->functions();
+            gl->glClearColor(0, 0, 0, 0);
+            gl->glClear(GL_COLOR_BUFFER_BIT);
+        } else {
+            draw(target, 0, 8, 0);
+        }
+        QQuickOpenGLUtils::resetOpenGLState();
+    }
+
+private:
+    void draw(QOpenGLFramebufferObject *target, int format, int depth, int flip)
+    {
+        mpv_opengl_fbo fbo{int(target->handle()), target->width(), target->height(), format};
         // Qt decides when frames are shown, so mpv must not wait for its own
         // target time while holding the render thread.
         int block = 0;
         mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
                                      {MPV_RENDER_PARAM_FLIP_Y, &flip},
+                                     {MPV_RENDER_PARAM_DEPTH, &depth},
                                      {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
                                      {MPV_RENDER_PARAM_INVALID, nullptr}};
         mpv_render_context_render(m_gl, params);
-        QQuickOpenGLUtils::resetOpenGLState();
     }
 
-private:
+    // Works out whether this frame goes to the HDR surface. The item is asked
+    // rather than told, since the picture only becomes HDR once mpv has been
+    // set up for it.
+    void prepareHdr()
+    {
+        const quintptr window = HdrSurface::available() ? m_item->window()->winId() : 0;
+        if (m_surface && m_surface->parentSurface() != window)
+            m_surface.reset();
+        if (m_item->hdrWanted() && !m_broken) {
+            if (!m_surface)
+                m_surface = HdrSurface::create(m_item->window(), window);
+            if (!m_surface)
+                m_broken = window != 0;
+            tellPossible(m_surface && (m_item->hdrMode() == MpvItem::Always || m_surface->screenIsHdr()));
+        }
+        const bool before = std::exchange(m_hdr, m_item->hdr() && m_surface && !m_broken);
+        if (m_hdr) {
+            m_leaving = 0;
+        } else if (before) {
+            // The window covers the hole with this frame, so the surface can
+            // go with the next one.
+            m_leaving = 2;
+        }
+        if (m_leaving > 0 && --m_leaving == 0) {
+            if (m_surface)
+                m_surface->hide();
+            m_picture.reset();
+        }
+        const bool inPlace = m_hdr || m_leaving > 0;
+        if (m_leaving > 0 || inPlace != m_item->hdrInPlace())
+            QMetaObject::invokeMethod(m_item, [item = m_item, inPlace] {
+                item->setHdrInPlace(inPlace);
+                item->update();
+            }, Qt::QueuedConnection);
+    }
+
+    void tellPossible(bool possible)
+    {
+        if (std::exchange(m_possible, possible) != possible)
+            QMetaObject::invokeMethod(m_item, [item = m_item, possible] { item->setHdrPossible(possible); }, Qt::QueuedConnection);
+    }
+
     void init()
     {
         mpv_opengl_init_params gl{glProc, nullptr};
@@ -116,7 +188,15 @@ private:
     mpv_handle *m_mpv;
     mpv_render_context *m_gl = nullptr;
     MpvItem *m_item = nullptr;
+    std::unique_ptr<HdrSurface> m_surface;
+    std::unique_ptr<QOpenGLFramebufferObject> m_picture;
+    QRectF m_place;
+    HdrLight m_light;
+    bool m_hdr = false, m_possible = false, m_broken = false;
+    int m_leaving = 0;
 };
+
+QSettings settings() { return QSettings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("komegura"), QStringLiteral("komegura")); }
 
 } // namespace
 
@@ -137,6 +217,21 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
     if (mpv_initialize(m_mpv) < 0)
         throw std::runtime_error("mpv could not be started");
 
+    // The surface for HDR video sits beside the window's title bar, where there
+    // is one, and that can come or go without the video being drawn again.
+    connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
+        if (window)
+            connect(window, &QQuickWindow::afterAnimating, this, [this, window] {
+                if (std::exchange(m_margins, window->frameMargins()) != window->frameMargins() && m_hdr)
+                    update();
+            });
+    });
+
+    m_usualCurve = property("target-trc").toByteArray();
+    m_usualPrimaries = property("target-prim").toByteArray();
+    const QString hdr = settings().value(QStringLiteral("hdr")).toString();
+    m_hdrMode = hdr == QLatin1String("always") ? Always : hdr == QLatin1String("never") ? Never : Automatic;
+
     m_speed = m_usualSpeed = property("speed").toDouble();
     m_subtitleDelay = m_usualSubtitleDelay = property("sub-delay").toDouble();
     m_audioDelay = m_usualAudioDelay = property("audio-delay").toDouble();
@@ -154,6 +249,7 @@ MpvItem::MpvItem(QQuickItem *parent) : QQuickFramebufferObject(parent)
     mpv_observe_property(m_mpv, 0, "mute", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "hwdec-current", MPV_FORMAT_STRING);
+    mpv_observe_property(m_mpv, 0, "video-params/gamma", MPV_FORMAT_STRING);
     mpv_set_wakeup_callback(m_mpv, [](void *self) {
         QMetaObject::invokeMethod(static_cast<MpvItem *>(self), &MpvItem::drain, Qt::QueuedConnection);
     }, this);
@@ -245,6 +341,45 @@ void MpvItem::setSubtitleHeight(double v)
 void MpvItem::setMuted(bool v) { set("mute", v); }
 void MpvItem::setVolume(double v) { set("volume", qBound(0.0, v, 130.0)); }
 
+void MpvItem::setHdrMode(HdrMode mode)
+{
+    if (mode == m_hdrMode)
+        return;
+    m_hdrMode = mode;
+    settings().setValue(QStringLiteral("hdr"), mode == Always ? QStringLiteral("always")
+                                             : mode == Never ? QStringLiteral("never") : QStringLiteral("automatic"));
+    emit hdrModeChanged();
+    updateHdr();
+    update();
+}
+
+void MpvItem::setHdrPossible(bool possible)
+{
+    m_hdrPossible = possible;
+    updateHdr();
+}
+
+void MpvItem::setHdrInPlace(bool inPlace)
+{
+    if (std::exchange(m_hdrInPlace, inPlace) != inPlace)
+        emit hdrChanged();
+}
+
+void MpvItem::updateHdr()
+{
+    const bool hdr = hdrWanted() && m_hdrPossible;
+    if (hdr == m_hdr)
+        return;
+    m_hdr = hdr;
+    m_hdrInPlace = true;
+    // PQ in BT.2020 is what the surface promises. mpv then passes the film
+    // through instead of converting it.
+    set("target-trc", hdr ? QByteArray("pq") : m_usualCurve);
+    set("target-prim", hdr ? QByteArray("bt.2020") : m_usualPrimaries);
+    emit hdrChanged();
+    update();
+}
+
 void MpvItem::setSpeed(double v) { set("speed", qBound(0.25, v, 4.0)); }
 void MpvItem::setSubtitleDelay(double v) { set("sub-delay", v); }
 void MpvItem::setAudioDelay(double v) { set("audio-delay", v); }
@@ -300,6 +435,14 @@ void MpvItem::handleProperty(const mpv_event_property *p)
     } else if (name == "paused-for-cache") {
         if (update(m_buffering, flag()))
             emit bufferingChanged();
+    } else if (name == "video-params/gamma") {
+        const QByteArray curve = p->format == MPV_FORMAT_STRING ? QByteArray(*static_cast<char **>(p->data)) : QByteArray();
+        m_hdrVideo = curve == "pq" || curve == "hlg";
+        m_light = m_hdrVideo ? HdrLight{property("video-params/min-luma").toFloat(), property("video-params/max-luma").toFloat(),
+                                        property("video-params/max-cll").toFloat(), property("video-params/max-fall").toFloat()}
+                             : HdrLight{};
+        updateHdr();
+        QQuickItem::update();
     } else if (name == "hwdec-current") {
         const QString v = p->format == MPV_FORMAT_STRING ? QString::fromUtf8(*static_cast<char **>(p->data)) : QString();
         if (update(m_hwdec, v))

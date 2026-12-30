@@ -1,4 +1,5 @@
 #include "api.h"
+#include "hdr.h"
 #include "mpris.h"
 #include "mpvitem.h"
 #include "playback.h"
@@ -29,6 +30,10 @@ int main(int argc, char *argv[])
     // mpv refuses to run when numbers use a decimal comma, and Qt sets the
     // user's locale.
     std::setlocale(LC_NUMERIC, "C");
+
+    // HDR video shows through the window from below.
+    if (HdrSurface::available())
+        QQuickWindow::setDefaultAlphaBuffer(true);
 
     Theme theme;
     Api api;

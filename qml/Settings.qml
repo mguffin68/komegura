@@ -1,4 +1,5 @@
 import QtQuick
+import Komegura 1.0
 import "keys.js" as K
 
 // Who is signed in, and where.
@@ -11,7 +12,20 @@ FocusScope {
         { name: "Profile", value: api.profileName, action: "Switch profile", key: "P", run: () => window.switchProfile() },
         { name: "User", value: api.username, action: "Switch user", key: "", run: () => window.switchUser() },
         { name: "Server", value: api.server, action: "Change server", key: "", run: () => window.switchServer() },
+        { name: "HDR", value: hdr.text, action: hdr.action, key: "", run: () => hdr.next() },
         { name: "", value: "", action: "Sign out", key: "", run: () => api.signOut() }]
+    QtObject {
+        id: hdr
+        readonly property var player: playback.player
+        readonly property int mode: player ? player.hdrMode : MpvItem.Automatic
+        readonly property string text: !player || !player.hdrAvailable ? "Converted, HDR isn't supported here"
+            : ["When the screen is in HDR mode", "Always sent as HDR", "Always converted"][mode]
+        readonly property string action: "Change"
+        function next() {
+            if (player && player.hdrAvailable) player.hdrMode = (mode + 1) % 3
+            else window.say("HDR video needs a desktop with colour management, such as Hyprland.")
+        }
+    }
     function reload() {}
     Keys.onPressed: event => {
         const d = K.direction(event)
