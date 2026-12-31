@@ -35,7 +35,10 @@ FocusScope {
         if (versions.length > 1) a.push(["version", versionName(chosenVersion()), "v"])
         return a
     }
+    // The least height that leaves room for the cast below everything else.
+    readonly property real shortest: Math.max(poster.visible ? 600 : 500, series ? info.height + 440 : 0)
     readonly property var hints: zone === "episodes" ? [["j k", "Episode"], ["h l", "Season"], ["Enter", "Play"], ["m", "Watched"], ["M", "Season watched"], ["Esc", "Back"]]
+                                 : zone === "people" ? [["h l", "Move"], ["k", "Up"], ["Esc", "Back"]]
                                                      : [["Enter", "Select"], ["Esc", "Back"], ["?", "All keys"]]
     function playLabel() {
         const e = episodes.find(x => x.content_id === item.play_content_id)
@@ -51,7 +54,8 @@ FocusScope {
         const g = ++generation
         error = ""
         const path = "/catalog/items/" + encodeURIComponent(contentId)
-        api.get(path + "?backdrop_width=1920&poster_width=" + Math.ceil(230 * Screen.devicePixelRatio), (ok, data, message) => {
+        api.get(path + "?backdrop_width=1920&poster_width=" + Math.ceil(345 * Screen.devicePixelRatio)
+                + "&photo_width=" + Math.ceil(116 * Screen.devicePixelRatio), (ok, data, message) => {
             if (g !== generation) return
             if (!ok) { error = message; return }
             // A season has no page of its own; show its series.
@@ -120,12 +124,13 @@ FocusScope {
         const inList = zone === "episodes" && episodes.length > 0
         if (d === "left" || d === "right") {
             const step = d === "left" ? -1 : 1
-            if (inList) changeSeason(step)
+            if (zone === "people") people.move(step)
+            else if (inList) changeSeason(step)
             else action = Math.max(0, Math.min(actions.length - 1, action + step))
         }
-        else if (d === "down") { if (inList) list.incrementCurrentIndex(); else if (episodes.length) zone = "episodes"; else scroll.contentY = Math.min(scroll.contentY + 60, Math.max(0, scroll.contentHeight - scroll.height)) }
-        else if (d === "up") { if (inList) { if (list.currentIndex > 0) list.decrementCurrentIndex(); else zone = "actions" } else scroll.contentY = Math.max(0, scroll.contentY - 60) }
-        else if (d === "ok") { if (inList) playback.play(episodes[list.currentIndex].content_id); else if (actions[action]) run(actions[action][0]) }
+        else if (d === "down") { if (zone === "people") {} else if (inList) { if (list.currentIndex < list.count - 1) list.incrementCurrentIndex(); else if (people.visible) zone = "people" } else if (episodes.length) zone = "episodes"; else if (scroll.contentY < scroll.contentHeight - scroll.height) scroll.contentY = Math.min(scroll.contentY + 60, scroll.contentHeight - scroll.height); else if (people.visible) zone = "people" }
+        else if (d === "up") { if (zone === "people") zone = episodes.length ? "episodes" : "actions"; else if (inList) { if (list.currentIndex > 0) list.decrementCurrentIndex(); else zone = "actions" } else scroll.contentY = Math.max(0, scroll.contentY - 60) }
+        else if (d === "ok") { if (zone === "people") {} else if (inList) playback.play(episodes[list.currentIndex].content_id); else if (actions[action]) run(actions[action][0]) }
         else if (!plain) return
         else if (event.text === "r") { if (inList) playback.play(episodes[list.currentIndex].content_id, true); else run("restart") }
         else if (event.text === "m") { if (inList) markEpisode(episodes[list.currentIndex]); else run("watched") }
@@ -141,18 +146,21 @@ FocusScope {
         id: poster
         visible: root.width > 900
         x: 32; y: 32
-        width: 230; height: 345
+        // Smaller in a short window, so that the cast fits below it. Whether the
+        // cast shows must not matter here, as that depends on this size.
+        height: Math.max(345, Math.min(518, root.height - 250))
+        width: Math.round(height / 1.5)
         source: root.item ? api.image(F.poster(root.item)) : ""
-        sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+        sourceSize.width: Math.ceil(345 * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }
     Flickable {
         id: scroll
-        x: poster.visible ? 296 : 32
+        x: poster.visible ? poster.x + poster.width + 34 : 32
         y: 32
         width: root.width - x - 32
-        height: root.series ? Math.min(contentHeight, root.height * 0.5) : root.height - 48
+        height: root.series ? Math.min(contentHeight, root.height * 0.5) : (people.visible ? people.y : root.height) - 48
         contentHeight: info.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -181,12 +189,25 @@ FocusScope {
             }
             Label { width: parent.width; visible: text !== ""; text: root.item ? root.item.overview || "" : ""; wrapMode: Text.Wrap; lineHeight: 1.35; maximumLineCount: root.series ? 4 : 30 }
             Label {
-                width: parent.width; visible: text !== "" && !root.series
+                width: parent.width; visible: text !== "" && !root.series && !people.visible
                 wrapMode: Text.Wrap; color: theme.muted; lineHeight: 1.3
                 text: root.item && root.item.cast && root.item.cast.length ? "With " + root.item.cast.slice(0, 8).map(c => c.name).join(", ") : ""
             }
             Label { width: parent.width; visible: root.error !== ""; text: root.error; color: theme.red; wrapMode: Text.Wrap }
         }
+    }
+    People {
+        id: people
+        // Left out where the window is too short for it and the rest of the page.
+        visible: people.people.length > 0 && root.height >= root.shortest
+        width: root.width
+        // At the bottom, or right below a film's poster and text in a tall window.
+        y: Math.min(root.height - height - 6,
+                    root.series ? Infinity : 50 + Math.max(poster.visible ? poster.height : 0, info.height))
+        item: root.item
+        current: root.zone === "people"
+        onHovered: root.zone = "people"
+        onVisibleChanged: if (!visible && root.zone === "people") root.zone = "actions"
     }
     ListView {
         id: tabs
@@ -220,10 +241,10 @@ FocusScope {
     ListView {
         id: list
         visible: root.series
-        x: poster.visible ? 284 : 20
+        x: scroll.x - 12
         y: scroll.y + scroll.height + 56
         width: root.width - x - 20
-        height: root.height - y - 8
+        height: (people.visible ? people.y - 4 : root.height) - y - 8
         clip: true
         model: root.episodes
         boundsBehavior: Flickable.StopAtBounds

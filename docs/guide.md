@@ -104,6 +104,10 @@ Books, music and live TV are not covered.
 between versions when the server has more than one file. `a` adds the title to
 your watchlist and `f` to your favorites.
 
+The row of pictures shows the **cast and crew** with their roles and jobs. The
+down arrow or `j` leads there, past the episodes in a series, and `h` and `l` or
+the mouse wheel move along it. A short window leaves the row out.
+
 To mark something as watched, or as unwatched again:
 
 | What | Key | Mouse |

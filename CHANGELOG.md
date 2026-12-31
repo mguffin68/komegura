@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- The poster on the page of a film or series is half as large again.
+- That page shows pictures of the cast and crew, with their roles and jobs.
+
 ## 0.1.9
 
 - The menu moved from the top to a sidebar on the left, with your profile, the
