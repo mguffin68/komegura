@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.9
 
 - The menu moved from the top to a sidebar on the left, with your profile, the
   settings and the version at the bottom. In a narrow window it shrinks to the

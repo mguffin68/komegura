@@ -1,6 +1,6 @@
 # Maintainer: mguffin68 <https://github.com/mguffin68>
 pkgname=komegura
-pkgver=0.1.8
+pkgver=0.1.9
 pkgrel=1
 pkgdesc="Keyboard-driven client for the Silo media server that follows your Omarchy theme"
 arch=(x86_64 aarch64)
