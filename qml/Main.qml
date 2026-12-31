@@ -141,50 +141,24 @@ Window {
             event.accepted = true
         }
 
-        Rectangle {
-            id: top
+        Sidebar {
+            id: sidebar
             opacity: player.hdr ? 0 : 1
             visible: window.browsing
-            width: parent.width; height: visible ? 44 : 0
-            color: theme.background
-            z: 1
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: theme.line }
-            ListView {
-                anchors { left: parent.left; leftMargin: 32; right: who.left; rightMargin: 20; top: parent.top; bottom: parent.bottom }
-                orientation: ListView.Horizontal
-                clip: true
-                spacing: 26
-                boundsBehavior: Flickable.StopAtBounds
-                model: [{ id: "home", name: "Home", key: "0" }].concat(window.libraries.map((l, i) => ({ id: l.id, name: l.name, key: i < 9 ? String(i + 1) : "" })))
-                    .concat([{ id: "watchlist", name: "Watchlist", key: "w" }, { id: "search", name: "Search", key: "/" }])
-                delegate: Row {
-                    required property var modelData
-                    height: 43
-                    spacing: 7
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.key; font.pixelSize: 12; color: theme.muted }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: window.tab === modelData.id ? theme.accent : theme.foreground
-                        MouseArea { anchors { fill: parent; margins: -10 } cursorShape: Qt.PointingHandCursor; onClicked: window.go(modelData.id) } }
-                }
-            }
-            Label { id: who; anchors { right: parent.right; rightMargin: 32; verticalCenter: parent.verticalCenter }
-                text: api.profileName || "Settings"
-                color: whoArea.containsMouse || window.page && window.page.settings ? theme.accent : theme.muted
-                Accessible.role: Accessible.Button
-                Accessible.name: "Settings"
-                Accessible.onPressAction: window.openSettings()
-                MouseArea { id: whoArea; anchors { fill: parent; margins: -10 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.openSettings() }
-            }
+            width: visible ? implicitWidth : 0
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            narrow: root.width < 900
         }
         Item {
             id: stage
             opacity: player.hdr ? 0 : 1
-            anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: bottom.top }
+            anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: bottom.top }
             clip: true
         }
         Rectangle {
             id: bottom
             opacity: player.hdr ? 0 : 1
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
             height: 32
             color: theme.background
             clip: true

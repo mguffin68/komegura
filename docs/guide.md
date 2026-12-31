@@ -11,8 +11,10 @@
 - [When something goes wrong](#when-something-goes-wrong)
 - [All keys](#all-keys)
 
-Everything works from the keyboard and with the mouse. The bar at the bottom of
-each page shows the keys that matter there, and `?` lists them all.
+Everything works from the keyboard and with the mouse. The sidebar on the left
+leads to every page and shows its key. In a narrow window it shows only the keys.
+The bar at the bottom of each page shows the keys that matter there, and `?`
+lists them all.
 
 ## Install, update and remove
 
@@ -57,10 +59,10 @@ your own account on the computer can read it.
 
 ## Profiles, users and servers
 
-Press `P` to switch profile. A profile with a PIN asks for it when you choose
-it, not each time Komegura starts.
+Press `P` or click your profile name in the sidebar to switch profile. A profile
+with a PIN asks for it when you choose it, not each time Komegura starts.
 
-Press `,` or click your profile name at the top right for the settings page:
+Press `,` or click **Settings** in the sidebar for the settings page:
 
 | Setting | What it does |
 | --- | --- |
@@ -77,7 +79,7 @@ sign-in stays until the new one works, so `Esc` takes you back safely.
 
 **Home** (`0`) shows what you were watching and what is new.
 
-**Libraries** are on `1` to `9`, in the order shown at the top. In a library:
+**Libraries** are on `1` to `9`, in the order shown in the sidebar. In a library:
 
 - `s` changes the order: title, recently added, newest, highest rated.
 - `f` filters by genre, by decade or year, and by what you haven't watched.
