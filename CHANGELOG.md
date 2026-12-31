@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- The menu moved from the top to a sidebar on the left, with your profile, the
+  settings and the version at the bottom. In a narrow window it shrinks to the
+  keys.
+- Clicking your profile name switches profile. The settings have their own item.
+- A new icon, an ear of wheat.
+
 ## 0.1.8
 
 - Resuming a film or episode that is already marked as watched goes to the saved
