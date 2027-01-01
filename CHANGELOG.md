@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.10
 
 - The poster on the page of a film or series is half as large again.
 - That page shows pictures of the cast and crew, with their roles and jobs.
