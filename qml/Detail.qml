@@ -36,7 +36,7 @@ FocusScope {
         return a
     }
     // The least height that leaves room for the cast below everything else.
-    readonly property real shortest: Math.max(poster.visible ? 600 : 500, series ? info.height + 440 : 0)
+    readonly property real shortest: Math.max(poster.visible ? 622 : 526, series ? info.height + 316 + people.pictureHeight : 0)
     readonly property var hints: zone === "episodes" ? [["j k", "Episode"], ["h l", "Season"], ["Enter", "Play"], ["m", "Watched"], ["M", "Season watched"], ["Esc", "Back"]]
                                  : zone === "people" ? [["h l", "Move"], ["k", "Up"], ["Esc", "Back"]]
                                                      : [["Enter", "Select"], ["Esc", "Back"], ["?", "All keys"]]
@@ -55,7 +55,7 @@ FocusScope {
         error = ""
         const path = "/catalog/items/" + encodeURIComponent(contentId)
         api.get(path + "?backdrop_width=1920&poster_width=" + Math.ceil(345 * Screen.devicePixelRatio)
-                + "&photo_width=" + Math.ceil(116 * Screen.devicePixelRatio), (ok, data, message) => {
+                + "&photo_width=" + Math.ceil(132 * Screen.devicePixelRatio), (ok, data, message) => {
             if (g !== generation) return
             if (!ok) { error = message; return }
             // A season has no page of its own; show its series.
@@ -148,7 +148,7 @@ FocusScope {
         x: 32; y: 32
         // Smaller in a short window, so that the cast fits below it. Whether the
         // cast shows must not matter here, as that depends on this size.
-        height: Math.max(345, Math.min(518, root.height - 250))
+        height: Math.max(345, Math.min(518, root.height - 126 - people.pictureHeight))
         width: Math.round(height / 1.5)
         source: root.item ? api.image(F.poster(root.item)) : ""
         sourceSize.width: Math.ceil(345 * Screen.devicePixelRatio)
@@ -204,9 +204,10 @@ FocusScope {
         // At the bottom, or right below a film's poster and text in a tall window.
         y: Math.min(root.height - height - 6,
                     root.series ? Infinity : 50 + Math.max(poster.visible ? poster.height : 0, info.height))
+        // Once the poster is at its smallest, the pictures shrink too.
+        pictureHeight: Math.max(150, Math.min(198, root.height - 472))
         item: root.item
         current: root.zone === "people"
-        onHovered: root.zone = "people"
         onVisibleChanged: if (!visible && root.zone === "people") root.zone = "actions"
     }
     ListView {

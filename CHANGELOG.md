@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- The pictures of the cast and crew are larger and portrait shaped, and start
+  with who directed and wrote the title.
+- Pointing at one of those pictures no longer highlights it.
+
 ## 0.1.10
 
 - The poster on the page of a film or series is half as large again.

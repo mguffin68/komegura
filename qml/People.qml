@@ -1,12 +1,16 @@
 import QtQuick
 
-// Pictures of the cast and then the crew, in one row.
+// Pictures of who directed and wrote it, then the cast, then the rest of the crew.
 Column {
     id: root
     property var item: null
     property bool current: false
+    property real pictureHeight: 198
+    readonly property real pictureWidth: Math.round(pictureHeight / 1.5)
     readonly property var people: {
         const cast = item && item.cast || [], crew = item && item.crew || []
+        const first = ["Director", "Writer", "Creator"]
+        const rank = job => first.includes(job) ? first.indexOf(job) : first.length
         const makers = []
         for (const p of crew) {
             const id = p.person_id || p.name, job = p.job === "Unknown" ? "" : p.job || ""
@@ -15,10 +19,13 @@ Column {
             if (!same) makers.push({ id: id, name: p.name, photo: p.photo_url || "", jobs: [job] })
             else if (!same.jobs.includes(job)) same.jobs.push(job)
         }
-        return cast.map(p => ({ name: p.name, photo: p.photo_url || "", role: p.character || "" }))
-            .concat(makers.map(m => ({ name: m.name, photo: m.photo, role: m.jobs.filter(j => j).join(", ") })))
+        makers.forEach(m => m.jobs.sort((a, b) => rank(a) - rank(b)))
+        makers.sort((a, b) => rank(a.jobs[0]) - rank(b.jobs[0]))
+        const show = list => list.map(m => ({ name: m.name, photo: m.photo, role: m.jobs.filter(j => j).join(", ") }))
+        return show(makers.filter(m => rank(m.jobs[0]) < first.length))
+            .concat(cast.map(p => ({ name: p.name, photo: p.photo_url || "", role: p.character || "" })))
+            .concat(show(makers.filter(m => rank(m.jobs[0]) === first.length)))
     }
-    signal hovered()
     spacing: 8
     function move(step) {
         list.highlightFollowsCurrentItem = true
@@ -36,10 +43,10 @@ Column {
     ListView {
         id: list
         width: root.width
-        height: 172
+        height: root.pictureHeight + 48
         orientation: ListView.Horizontal
         spacing: 16
-        leftMargin: 32; rightMargin: 32; topMargin: 4
+        leftMargin: 32; rightMargin: 32
         clip: true
         highlightMoveDuration: 140
         preferredHighlightBegin: 32
@@ -61,12 +68,13 @@ Column {
             required property var modelData
             required property int index
             readonly property bool here: root.current && ListView.isCurrentItem
-            width: 116; height: 168
+            width: root.pictureWidth; height: root.pictureHeight + 48
             Accessible.role: Accessible.ListItem
             Accessible.name: modelData.name + (modelData.role ? ", " + modelData.role : "")
             Rectangle {
                 id: picture
-                width: parent.width; height: 124
+                y: 4 // room for the frame around it
+                width: parent.width; height: root.pictureHeight
                 color: theme.surface
                 Label {
                     anchors.centerIn: parent
@@ -81,7 +89,6 @@ Column {
                     source: api.image(person.modelData.photo)
                     sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                     fillMode: Image.PreserveAspectCrop
-                    verticalAlignment: Image.AlignTop
                     asynchronous: true
                 }
             }
@@ -97,7 +104,7 @@ Column {
                 anchors { top: picture.bottom; topMargin: 7 }
                 width: parent.width
                 text: person.modelData.name
-                font.pixelSize: 12
+                font.pixelSize: 13
                 color: person.here ? theme.accent : theme.foreground
             }
             Label {
@@ -106,18 +113,6 @@ Column {
                 text: person.modelData.role
                 font.pixelSize: 12
                 color: theme.muted
-            }
-            MouseArea {
-                id: mouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                // Pointing at a picture must not scroll it away from the pointer.
-                onPositionChanged: mouse => {
-                    if (!window.pointed(mouseArea, mouse)) return
-                    list.highlightFollowsCurrentItem = false
-                    list.currentIndex = person.index
-                    root.hovered()
-                }
             }
         }
     }
