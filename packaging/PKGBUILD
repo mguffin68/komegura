@@ -1,6 +1,6 @@
 # Builds the checkout this file sits in: cd packaging && makepkg -si
 pkgname=komegura
-pkgver=0.1.10
+pkgver=0.1.11
 pkgrel=1
 pkgdesc="Keyboard-driven client for the Silo media server that follows your Omarchy theme"
 arch=(x86_64 aarch64)
